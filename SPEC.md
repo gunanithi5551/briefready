@@ -14,11 +14,12 @@ BriefReady converts messy, raw client project requests (emails, WhatsApp/Slack m
 ## 2. API Contract
 
 ### `GET /api/health`
-Returns service readiness:
+Returns service readiness and non-secret LLM configuration status:
 ```json
 {
   "status": "ok",
-  "mode_default": "llm_verified_or_fallback"
+  "llm_configured": true,
+  "model": "gemini-3.5-flash-lite"
 }
 ```
 
@@ -85,7 +86,7 @@ Returns service readiness:
 - Regex extractors detect concrete signals: dates/deadlines, page/screen/item counts, currency/budget figures, URLs/domains, explicit deliverables, tech/platform constraints, and responsibility clues.
 
 ### Stage 2 — Schema-Constrained LLM Extraction
-- Uses official `google-genai >= 3.2.0` Python SDK via the **Interactions API** (`client.interactions.create`) with `GEMINI_API_KEY`, `GEMINI_MODEL` defaulting to `gemini-4-hydrogen` (recommended replacement for legacy `gemini-2.5-flash`, overridable via environment variable), `response_format={"type": "text", "mime_type": "application/json", "schema": ...}`, `store=False`, and strict **12-second timeout**.
+- Uses official `google-genai >= 3.2.0` Python SDK via the **Interactions API** (`client.interactions.create`) with `GEMINI_API_KEY` (or `LLM_API_KEY`), loaded from both root `.env` and `backend/.env`. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite` and retries automatically with `gemini-3.8-flash` on HTTP 404, 429, or 503 within a strict **12-second total timeout**, `response_format={"type": "text", "mime_type": "application/json", "schema": ...}`, and `store=False`.
 - Audits all 6 categories (`Deliverables`, `Features`, `Constraints`, `Timeline`, `Responsibilities`, `Definition of Done`).
 - Requires verbatim `source_quote` for `Confirmed` and `Unclear` items (`null` for `Missing`) plus `risk_note`.
 

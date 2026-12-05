@@ -21,3 +21,9 @@
 - [x] `backend/Dockerfile`, `compose.yaml`, `Caddyfile`, `deploy.sh` (LF line endings verified), `.env.example`
 - [x] `README.md` with Mermaid 3-Stage architecture, local & Docker/Caddy deployment guide, Submission Integrity Disclosures, and 3 Round 3 Improvements
 - [x] Final verification passed (`docker compose config OK`, `pytest backend/tests -v`: `10 passed in 0.88s`, `npm run build` (`tsc && vite build` `✓ built in 2.83s`), `npx tsc --noEmit` exit `0`)
+
+## Post-Phase 3 — Live Gemini `.env` Loading, Failover Chain & Emoji Span Fixes
+- [x] Loaded both root `.env` and `backend/.env` via `Path(__file__).resolve()`, stripped quotes/whitespace, and added `LLM_API_KEY` fallback in [llm_extractor.py](backend/app/llm_extractor.py) & [main.py](backend/app/main.py)
+- [x] Configured `gemini-3.5-flash-lite` primary model with automatic `gemini-3.8-flash` retry on HTTP 404/429/503 within 12s budget, explicit fallback reason logging, and `/api/health` reporting `{"status":"ok","llm_configured":bool,"model":str}`
+- [x] Updated [spans.ts](frontend/src/utils/spans.ts) and [EvidencePane.tsx](frontend/src/components/EvidencePane.tsx) to slice by Unicode code points (`Array.from`) so emojis do not shift quote highlights
+- [x] Verified `pytest backend/tests -v` (`13 passed in 0.88s`), `npm run build` + `npx tsc --noEmit` (`✓ built in 3.43s`), live `GET /api/health` (`200`), and live `POST /api/analyze` (`mode: llm_verified`, `processing_ms: 5174`)

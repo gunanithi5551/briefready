@@ -17,18 +17,35 @@ from app.schemas import (
 client = TestClient(app)
 
 
-def test_health_endpoint() -> None:
+def test_health_endpoint(monkeypatch) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",
-        "mode_default": "llm_verified_or_fallback",
+        "llm_configured": False,
+        "model": "gemini-3.5-flash-lite",
     }
+
+    monkeypatch.setenv("LLM_API_KEY", '  "sk-quoted-key"  ')
+    monkeypatch.setenv("GEMINI_MODEL", " 'gemini-3.8-flash' ")
+    configured_resp = client.get("/api/health")
+    assert configured_resp.status_code == 200
+    assert configured_resp.json() == {
+        "status": "ok",
+        "llm_configured": True,
+        "model": "gemini-3.8-flash",
+    }
+    assert "sk-quoted-key" not in configured_resp.text
 
 
 def test_vague_one_liner_flags_terms_locks_brief_and_outputs_questions(monkeypatch) -> None:
     """Gate 1: 'Build a modern website quickly' flags 'modern' and 'quickly', locks TBC fields, and emits questions."""
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     text = "Build a modern website quickly"
 
     response = client.post("/api/analyze", json={"raw_request": text})
@@ -170,6 +187,7 @@ def test_empty_and_whitespace_requests_return_422() -> None:
 def test_multiparagraph_email_maps_exact_character_spans(monkeypatch) -> None:
     """Gate 5: Multi-paragraph realistic client email maps exact original_text[start:end] spans."""
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     email_text = (
         "Hi there,\n\n"
         "We are launching a new B2B analytics portal and need a clean 5-page marketing website "
@@ -256,6 +274,7 @@ def test_verifier_whitespace_and_case_normalization_snaps_to_original_slice(monk
 def test_responsive_term_contextual_detection(monkeypatch) -> None:
     """'responsive' is flagged when breakpoints/devices are absent, and cleared when specified."""
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
 
     unspecified = client.post(
         "/api/analyze",
@@ -336,6 +355,7 @@ def test_gemini_client_invokes_interactions_api_with_schema(monkeypatch) -> None
 def test_dotted_tech_tokens_not_split_across_sentences(monkeypatch) -> None:
     """Dotted tokens like Next.js and hyphenated counts like 6-page remain intact in quotes."""
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     sample = (
         "We need a 6-page marketing website built in Next.js and Tailwind CSS "
         "for Northstar Legal (Home, Pricing, and Contact)."
@@ -347,3 +367,73 @@ def test_dotted_tech_tokens_not_split_across_sentences(monkeypatch) -> None:
     assert deliv.source_quote == sample
     assert "6-page" in parsed.draft_brief.deliverables[0]
     assert "Next.js" in parsed.draft_brief.constraints
+
+
+def test_model_fallback_chain_retries_404_429_503_to_gemini_38_flash(monkeypatch, caplog) -> None:
+    """Primary model 404/429/503 retries with gemini-3.8-flash within timeout before fallback."""
+    from google.genai import errors as genai_errors
+
+    monkeypatch.setenv("GEMINI_API_KEY", '  "test-key-with-quotes" ')
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+    called_models: list[str] = []
+
+    def fake_call_gemini(*, api_key: str, model_name: str, prompt: str, timeout_seconds: float):
+        assert api_key == "test-key-with-quotes"
+        called_models.append(model_name)
+        if model_name == "gemini-3.5-flash-lite":
+            raise genai_errors.APIError(503, {"error": {"message": "Service unavailable", "status": "UNAVAILABLE"}})
+        return LLMExtractionOutput(
+            project_summary="Landing page",
+            audit_items=[
+                LLMExtractedAuditItem(
+                    category="Deliverables",
+                    status="Confirmed",
+                    summary="Landing page",
+                    source_quote="landing page",
+                    risk_note="Confirm copy.",
+                    draft_value="Landing page",
+                )
+            ],
+            client_questions=[],
+        )
+
+    monkeypatch.setattr("app.llm_extractor._call_gemini_sync", fake_call_gemini)
+
+    with caplog.at_level("WARNING"):
+        response = client.post("/api/analyze", json={"raw_request": "Need a landing page"})
+
+    assert response.status_code == 200
+    parsed = AnalyzeResponse.model_validate(response.json())
+    assert parsed.mode == "llm_verified"
+    assert called_models == ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
+    assert "HTTP 503" in caplog.text
+    assert "gemini-3.8-flash" in caplog.text
+
+
+def test_fallback_logs_explicit_reason_when_key_missing(monkeypatch, caplog) -> None:
+    """Missing key logs explicit fallback diagnostic reason."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+
+    with caplog.at_level("WARNING"):
+        response = client.post("/api/analyze", json={"raw_request": "Build a modern website"})
+
+    assert response.status_code == 200
+    assert response.json()["mode"] == "deterministic_fallback"
+    assert "missing_api_key" in caplog.text
+
+
+def test_emoji_unicode_codepoint_indices_match_slice(monkeypatch) -> None:
+    """Non-BMP emojis like 🔥 align exact code-point spans in backend output."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    raw = "Need 🔥 modern website quickly 🚀"
+
+    response = client.post("/api/analyze", json={"raw_request": raw})
+    assert response.status_code == 200
+    parsed = AnalyzeResponse.model_validate(response.json())
+    for vt in parsed.vague_terms:
+        assert parsed.original_text[vt.start : vt.end] == vt.term
+    assert parsed.vague_terms[0].start == 7
+    assert parsed.vague_terms[0].term == "modern"

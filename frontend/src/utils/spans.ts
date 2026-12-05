@@ -15,7 +15,9 @@ export function buildTextSegments(
   auditItems: AuditItem[],
   vagueTerms: VagueTerm[]
 ): TextSegment[] {
-  const len = originalText.length;
+  // Slice by Unicode code points (Array.from) to match Python str indexing when emojis/non-BMP chars appear.
+  const codePoints = Array.from(originalText);
+  const len = codePoints.length;
   if (len === 0) return [];
 
   const verifiedQuotes = auditItems.filter(
@@ -60,7 +62,7 @@ export function buildTextSegments(
       key: `${start}-${end}`,
       start,
       end,
-      text: originalText.slice(start, end),
+      text: codePoints.slice(start, end).join(""),
       confirmedAuditIds: coveringAudits
         .filter((a) => a.status === "Confirmed")
         .map((a) => a.id),

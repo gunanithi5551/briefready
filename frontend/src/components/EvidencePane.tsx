@@ -134,7 +134,7 @@ export function EvidencePane({
             {showEvidenceView ? "Original Request · Evidence View" : "Raw Client Request"}
           </h1>
           <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
-            {(showEvidenceView ? analysis?.original_text.length : rawInput.length) ?? 0} / 15,000
+            {Array.from(showEvidenceView ? (analysis?.original_text ?? "") : rawInput).length} / 15,000
           </span>
         </div>
 

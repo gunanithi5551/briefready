@@ -2,24 +2,35 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import time
-from pathlib import Path
 
-from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .assembler import assemble_response
 from .fallback import run_deterministic_fallback
-from .llm_extractor import extract_with_gemini
+from .llm_extractor import (
+    extract_with_gemini,
+    get_configured_model,
+    is_llm_configured,
+    load_env_files,
+)
 from .prescan import run_prescan
 from .schemas import AnalyzeRequest, AnalyzeResponse, HealthResponse
 from .verifier import verify_llm_audit_items
 
-# Load repo-root .env if present (safe no-op in container or test runs without .env)
-_ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
-load_dotenv(dotenv_path=_ROOT_ENV, override=False)
+# Ensure app.* diagnostic logs appear visibly in Uvicorn stderr without breaking pytest caplog
+_app_logger = logging.getLogger("app")
+if not _app_logger.handlers and not logging.getLogger().handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s: %(name)s - %(message)s"))
+    _app_logger.addHandler(_handler)
+_app_logger.setLevel(logging.INFO)
+
+# Load both repo-root .env and backend/.env reliably regardless of CWD
+load_env_files()
 
 app = FastAPI(
     title="BriefReady API",
@@ -44,8 +55,12 @@ app.add_middleware(
 
 @app.get("/api/health", response_model=HealthResponse)
 async def health() -> HealthResponse:
-    """Return service liveness and pipeline mode summary."""
-    return HealthResponse(status="ok", mode_default="llm_verified_or_fallback")
+    """Return service liveness and non-secret LLM configuration status."""
+    return HealthResponse(
+        status="ok",
+        llm_configured=is_llm_configured(),
+        model=get_configured_model(),
+    )
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)
@@ -57,7 +72,7 @@ async def analyze(payload: AnalyzeRequest) -> AnalyzeResponse:
     # Stage 1: Deterministic Pre-Scan (Zero-LLM)
     prescan = run_prescan(raw_request)
 
-    # Stage 2: Schema-Constrained Gemini Extraction (strict timeout, graceful None on failure)
+    # Stage 2: Schema-Constrained Gemini Extraction (retry chain + strict timeout)
     llm_result = await extract_with_gemini(raw_request, prescan)
 
     # Stage 3: Deterministic Quote Verification OR Graceful Deterministic Fallback

@@ -34,7 +34,8 @@ class HealthResponse(BaseModel):
     """Health check response payload."""
 
     status: Literal["ok"] = "ok"
-    mode_default: str = "llm_verified_or_fallback"
+    llm_configured: bool
+    model: str
 
 
 class AnalyzeRequest(BaseModel):

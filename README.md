@@ -27,7 +27,7 @@ Freelancers and small product teams regularly start projects from messy client m
 flowchart LR
     Req["POST /api/analyze<br/>(1..15,000 chars)"] --> S1["Stage 1: Deterministic Pre-Scan<br/>(Vague terms + Regex signals)"]
     S1 --> Gate{"GEMINI_API_KEY configured<br/>& responds within 12s?"}
-    Gate -->|"Yes"| S2["Stage 2: Gemini Interactions API<br/>(gemini-4-hydrogen · Structured JSON)"]
+    Gate -->|"Yes"| S2["Stage 2: Gemini Interactions API<br/>(gemini-3.5-flash-lite -> 3.8-flash · JSON)"]
     Gate -->|"No / Timeout / Error"| S3B["Stage 3B: Deterministic Fallback<br/>(Clause + Signal Extractor)"]
     S2 --> S3A["Stage 3A: Substring Grounding Verifier<br/>(Exact & normalized span mapping)"]
     S3A -->|"Ungrounded quotes downgraded<br/>Confirmed -> Unclear"| S3C["Stage 3C: Strict 'To be confirmed' Lock<br/>& Response Assembler"]
@@ -40,7 +40,7 @@ flowchart LR
 1. **Stage 1 — Deterministic Pre-Scan (`backend/app/prescan.py`):**
    Word-boundary scanner flags 17 subjective risk words (`modern`, `simple`, `clean`, `ASAP`, `quickly`, `fast`, `soon`, `user-friendly`, `standard`, `cheap`, `nice`, `good`, `best`, `professional`, `polished`, `seamless`, plus context-aware `responsive` only when devices/breakpoints are absent) with exact `[start, end]` indices before any LLM call runs.
 2. **Stage 2 — Schema-Constrained Gemini Extraction (`backend/app/llm_extractor.py`):**
-   Uses the official `google-genai` (>= 3.2.0) **Interactions API** (`client.interactions.create`) with `GEMINI_MODEL` defaulting to `gemini-4-hydrogen` (upgraded from legacy `gemini-2.5-flash` per current Gemini API SDK guidelines, configurable via `.env`), JSON Schema `response_format`, `store=False`, and a strict 12-second timeout.
+   Uses the official `google-genai` (>= 3.2.0) **Interactions API** (`client.interactions.create`) with `GEMINI_API_KEY` (or `LLM_API_KEY`, loaded from root `.env` and `backend/.env`), `GEMINI_MODEL` defaulting to `gemini-3.5-flash-lite` (retrying `gemini-3.8-flash` on HTTP 404/429/503), JSON Schema `response_format`, `store=False`, and a strict 12-second total timeout.
 3. **Stage 3A — Substring Grounding Verifier (`backend/app/verifier.py`):**
    Verifies every non-null `source_quote` against unmodified `original_text` (exact lookup first, then whitespace/punctuation/case-tolerant token regex mapped back to exact original `[start, end]` indices). Any fabricated or paraphrased quote is marked `quote_verified: false`, stripped of `Confirmed` status (downgraded to `Unclear`), and blocked from `draft_brief`.
 4. **Stage 3B & 3C — Failover & Strict Lock (`backend/app/fallback.py`, `backend/app/assembler.py`):**
@@ -106,7 +106,7 @@ chmod +x deploy.sh
   - Backend: `fastapi`, `uvicorn`, `pydantic` (v2), `google-genai` (>= 3.2.0), `python-dotenv`, `pytest`, `httpx`.
   - Frontend: `react` (v18), `react-dom`, `typescript`, `vite`, `tailwindcss`, `lucide-react`.
   - Infrastructure: `python:3.12-slim`, `caddy:2.11`.
-- **AI Model & SDK Usage:** Runtime extraction uses Google's official `google-genai` SDK (`client.interactions.create`, default `gemini-4-hydrogen`) strictly bounded by a Pydantic JSON schema and deterministic substring verification.
+- **AI Model & SDK Usage:** Runtime extraction uses Google's official `google-genai` SDK (`client.interactions.create`, default `gemini-3.5-flash-lite` with `gemini-3.8-flash` fallback) strictly bounded by a Pydantic JSON schema and deterministic substring verification.
 - **Development AI Assistance Disclosure:** Built with assistance from **Google Antigravity** (powered by Gemini models) for planning, code generation, test scaffolding, and end-to-end verification under human review and explicit engineering invariants.
 
 ---
