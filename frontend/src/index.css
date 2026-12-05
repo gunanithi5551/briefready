@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --scrollbar-track: #09090b;
+  --scrollbar-thumb: #27272a;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  accent-color: #10b981;
+}
+
+@supports not (scrollbar-color: auto) {
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
+.pane-scroll {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+@keyframes evidence-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes amber-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
+}
+
+.highlight-pulse-emerald {
+  animation: evidence-pulse 1.2s ease-out 2;
+}
+
+.highlight-pulse-amber {
+  animation: amber-pulse 1.2s ease-out 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .highlight-pulse-emerald,
+  .highlight-pulse-amber {
+    animation: none;
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+  }
+}

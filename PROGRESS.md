@@ -1,0 +1,23 @@
+# BriefReady — Progress Log
+
+## Phase 0 — Workspace Skill, Failover Spec & Git Hygiene
+- [x] `.agents/skills/briefready-invariants/SKILL.md` created with anti-hallucination, grounding, fallback, and UI invariants
+- [x] `SPEC.md` created documenting API contract, 3-stage pipeline, and acceptance criteria
+- [x] `.gitignore` created excluding `.env`, `node_modules`, `.venv`, `__pycache__`, `dist`, and test caches
+- [x] Phase 0 verification check (`Phase 0 check OK` — valid frontmatter, `SPEC.md`, `PROGRESS.md`, `.gitignore` present)
+
+## Phase 1 — Backend & 3-Stage Anti-Hallucination Pipeline (`/backend`)
+- [x] `backend/requirements.txt` and Python 3.12 virtual environment (`google-genai==3.7.0`, FastAPI, Pydantic v2, Uvicorn, pytest, httpx)
+- [x] `backend/app/` schemas, Stage 1 prescan, Stage 2 Gemini Interactions API extractor (`gemini-4-hydrogen`, 12s timeout), Stage 3 verifier/fallback/assembler, FastAPI `/api/health` and `/api/analyze`
+- [x] `backend/tests/test_analyze.py` passing (`9 passed in 0.95s`, zero warnings)
+
+## Phase 2 — Minimalist Split-Pane Evidence Workbench (`/frontend`)
+- [x] React 18 + TypeScript + Vite + Tailwind + Lucide frontend scaffold and `/api` proxy
+- [x] Command Bar, Left Evidence Pane, 3 Right Tabs, Sticky Export Bar, `localStorage` persistence
+- [x] `npm run build` (`tsc && vite build`) and `npx tsc --noEmit` passing cleanly (`dist/assets/index-CScy-UsG.js`, `dist/assets/index-DuBaApe5.css`)
+- [x] End-to-end live browser verification (`http://127.0.0.1:5173`): all 3 samples analyzed, `Locate` activated `[data-evidence-active="true"]` with intact `Next.js` sentence span, inline edits persisted across full page reload, clipboard exports matched edits, 0 console/page errors, desktop (1440x900) and mobile (390x844) layouts verified
+
+## Phase 3 — Server Deployment Bundle & Judge-Ready Documentation
+- [x] `backend/Dockerfile`, `compose.yaml`, `Caddyfile`, `deploy.sh` (LF line endings verified), `.env.example`
+- [x] `README.md` with Mermaid 3-Stage architecture, local & Docker/Caddy deployment guide, Submission Integrity Disclosures, and 3 Round 3 Improvements
+- [x] Final verification passed (`docker compose config OK`, `pytest backend/tests -v`: `10 passed in 0.88s`, `npm run build` (`tsc && vite build` `✓ built in 2.83s`), `npx tsc --noEmit` exit `0`)
