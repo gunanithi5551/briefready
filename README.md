@@ -85,9 +85,21 @@ cd frontend && npm run build && npx tsc --noEmit
 
 ---
 
-## 4. Production Server Deployment (Docker + Caddy 2.11)
+## 4. Production Deployment (Vercel or Docker + Caddy 2.11)
 
-BriefReady ships with a production bundle (`backend/Dockerfile`, `compose.yaml`, `Caddyfile`, `deploy.sh`):
+### Option A: Deploy on Vercel (Single Project via Vercel Services)
+
+BriefReady includes [vercel.json](vercel.json), [backend/.python-version](backend/.python-version) (`3.12`), and [.vercelignore](.vercelignore) to deploy both the React/Vite frontend (`frontend/`) and FastAPI backend (`backend/app/main.py`) together in a single Vercel project:
+
+1. Import this repository in Vercel (keep the project **Root Directory** at the repo root `.` so [vercel.json](vercel.json) orchestrates both services).
+2. In **Project Settings -> Environment Variables**, add:
+   - `GEMINI_API_KEY`: Your Google Gemini API key (if omitted, BriefReady still boots cleanly in `deterministic_fallback` mode).
+   - `GEMINI_MODEL` *(optional)*: Defaults to `gemini-3.5-flash-lite` (with automatic retry on `gemini-3.8-flash` for HTTP 404/429/503).
+3. Deploy — `/api/*` routes directly to the FastAPI backend (`app.main:app`) and all other paths serve the Vite SPA.
+
+### Option B: VPS Server Deployment (Docker + Caddy 2.11)
+
+BriefReady also ships with a production server bundle (`backend/Dockerfile`, `compose.yaml`, `Caddyfile`, `deploy.sh`):
 - `backend` runs as a non-root user on internal port `8000` only (not exposed directly to the public internet).
 - `caddy:2.11` terminates TLS (`{$DOMAIN:localhost}`), enables `zstd` and `gzip` compression, serves the static `./frontend/dist` SPA with `try_files {path} /index.html`, and reverse-proxies `/api/*` to `backend:8000`.
 

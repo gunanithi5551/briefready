@@ -27,3 +27,9 @@
 - [x] Configured `gemini-3.5-flash-lite` primary model with automatic `gemini-3.8-flash` retry on HTTP 404/429/503 within 12s budget, explicit fallback reason logging, and `/api/health` reporting `{"status":"ok","llm_configured":bool,"model":str}`
 - [x] Updated [spans.ts](frontend/src/utils/spans.ts) and [EvidencePane.tsx](frontend/src/components/EvidencePane.tsx) to slice by Unicode code points (`Array.from`) so emojis do not shift quote highlights
 - [x] Verified `pytest backend/tests -v` (`13 passed in 0.88s`), `npm run build` + `npx tsc --noEmit` (`✓ built in 3.43s`), live `GET /api/health` (`200`), and live `POST /api/analyze` (`mode: llm_verified`, `processing_ms: 5174`)
+
+## Vercel Deployment Readiness
+- [x] Added [vercel.json](vercel.json) (Vercel Services: `frontend/` Vite + `backend/` FastAPI `app.main:app` with `/api/(.*)` -> backend and `/(.*)` -> frontend rewrites)
+- [x] Verified cross-platform [requirements.txt](backend/requirements.txt), added [backend/.python-version](backend/.python-version) (`3.12`), confirmed process env reading without `.env`, and confirmed relative `/api/analyze` call in [App.tsx](frontend/src/App.tsx)
+- [x] Added [.vercelignore](.vercelignore) and `Deploy on Vercel` section in [README.md](README.md); verified `backend/Dockerfile`, `compose.yaml`, `Caddyfile`, `deploy.sh`, and `.env` remain untouched
+- [x] Local verification gate passed: `pytest backend\tests -v` (`13 passed in 1.42s`) and `npm run build` (`✓ built in 18.15s`)
