@@ -1,4 +1,4 @@
-"""Stage 2 — Schema-constrained Gemini Interactions API extractor with retry & failover."""
+"""Stage 2 — Schema-constrained Gemini Interactions API extractor with fast pool rotation."""
 
 from __future__ import annotations
 
@@ -19,21 +19,27 @@ from .schemas import LLMExtractionOutput
 try:
     from google import genai
     from google.genai import errors as genai_errors
+    from google.genai import types as genai_types
 
     _GENAI_IMPORT_ERROR: Optional[Exception] = None
 except Exception as exc:  # noqa: BLE001
     genai = None  # type: ignore[assignment]
     genai_errors = None  # type: ignore[assignment]
+    genai_types = None  # type: ignore[assignment]
     _GENAI_IMPORT_ERROR = exc
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
-FALLBACK_GEMINI_MODEL = "gemini-3.8-flash"
-DEFAULT_TIMEOUT_SECONDS = 12.0
-RETRYABLE_HTTP_STATUSES = frozenset({404, 429, 503})
+ROTATION_FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-3.8-flash",
+    "gemini-2.5-flash-lite",
+)
+PER_MODEL_TIMEOUT_SECONDS = 6.0
+DEFAULT_TOTAL_TIMEOUT_SECONDS = 18.0
+RETRYABLE_HTTP_STATUSES = frozenset({404, 429, 500, 502, 503, 504})
 _PLACEHOLDER_KEYS = frozenset({"", "your_gemini_api_key_here", "changeme", "none", "null"})
-_STATUS_CODE_RE = re.compile(r"\b(404|429|503)\b")
+_STATUS_CODE_RE = re.compile(r"\b(404|429|500|502|503|504)\b")
 
 _SYSTEM_INSTRUCTION = """You are BriefReady's anti-hallucination requirements auditor.
 Your job is to audit a raw client project request across 6 categories:
@@ -51,6 +57,10 @@ CRITICAL GROUNDING RULES (NEVER VIOLATE):
 - If a category has no concrete mention in the request, emit an item with status "Missing", `source_quote: null`, `draft_value: null`, and explain what is missing in `risk_note`.
 - Populate `draft_value` ONLY when status is "Confirmed" and the requirement is directly supported by `source_quote`. Otherwise set `draft_value: null`.
 - Populate `project_summary` ONLY if at least one concrete Deliverable or Feature is "Confirmed"; otherwise set `project_summary: null`.
+- SHORT GREETINGS & NON-SCOPE INPUTS: If the request is a short greeting, chitchat, or non-scope question (e.g., "hello", "hi", "can you do that") with no stated project scope:
+  - Return ALL 6 categories (`Deliverables`, `Features`, `Constraints`, `Timeline`, `Responsibilities`, `Definition of Done`) with `status: "Missing"`, `source_quote: null`, `draft_value: null`, and a concise `risk_note`.
+  - Set `project_summary: null`.
+  - Return 4 `P1` discovery questions asking for concrete deliverables/pages, core features, target launch deadline, and budget/technical constraints.
 - Keep `client_questions` concise, actionable, and prioritized:
   - P1: Launch/scope blockers (missing deliverables, deadlines, budget ceiling, core features, sign-off criteria)
   - P2: Clarifications (vague terms, content ownership, hosting/deployment, integrations)
@@ -103,6 +113,16 @@ def get_configured_model() -> str:
     return clean_env_value(os.getenv("GEMINI_MODEL")) or DEFAULT_GEMINI_MODEL
 
 
+def build_model_rotation_chain() -> list[str]:
+    """Return ordered list of distinct models across separate capacity pools."""
+    primary = get_configured_model()
+    chain = [primary]
+    for candidate in ROTATION_FALLBACK_MODELS:
+        if candidate not in chain:
+            chain.append(candidate)
+    return chain
+
+
 def is_llm_configured() -> bool:
     """Return True when a non-placeholder Gemini API key and SDK are available."""
     return _GENAI_IMPORT_ERROR is None and bool(get_api_key())
@@ -146,14 +166,19 @@ def _call_gemini_sync(
     prompt: str,
     timeout_seconds: float,
 ) -> LLMExtractionOutput:
-    """Execute synchronous google-genai Interactions API call with structured JSON schema."""
-    if genai is None:
+    """Execute synchronous google-genai Interactions API call with internal SDK retries disabled."""
+    if genai is None or genai_types is None:
         raise ImportError(f"google-genai package unavailable: {_GENAI_IMPORT_ERROR}")
 
-    client = genai.Client(
-        api_key=api_key,
-        http_options={"timeout": max(int(timeout_seconds * 1000), 1000)},
+    http_options = genai_types.HttpOptions(
+        timeout=max(int(timeout_seconds * 1000), 1000),
+        retry_options=genai_types.HttpRetryOptions(
+            attempts=1,
+            http_status_codes=[],
+        ),
     )
+    client = genai.Client(api_key=api_key, http_options=http_options)
+
     kwargs: dict[str, object] = {
         "model": model_name,
         "system_instruction": _SYSTEM_INSTRUCTION,
@@ -176,13 +201,26 @@ def _call_gemini_sync(
     return LLMExtractionOutput.model_validate_json(raw_json)
 
 
-def _get_configured_timeout() -> float:
-    raw = clean_env_value(os.getenv("GEMINI_TIMEOUT_SECONDS")) or str(DEFAULT_TIMEOUT_SECONDS)
+def _get_per_attempt_timeout_cap() -> float:
+    raw = clean_env_value(os.getenv("GEMINI_TIMEOUT_SECONDS"))
+    if not raw:
+        return PER_MODEL_TIMEOUT_SECONDS
     try:
         parsed = float(raw)
     except ValueError:
-        return DEFAULT_TIMEOUT_SECONDS
-    return max(0.1, min(parsed, DEFAULT_TIMEOUT_SECONDS))
+        return PER_MODEL_TIMEOUT_SECONDS
+    return max(0.1, min(parsed, PER_MODEL_TIMEOUT_SECONDS))
+
+
+def _get_total_timeout_budget() -> float:
+    raw = clean_env_value(os.getenv("GEMINI_TOTAL_TIMEOUT_SECONDS"))
+    if not raw:
+        return DEFAULT_TOTAL_TIMEOUT_SECONDS
+    try:
+        parsed = float(raw)
+    except ValueError:
+        return DEFAULT_TOTAL_TIMEOUT_SECONDS
+    return max(0.1, min(parsed, DEFAULT_TOTAL_TIMEOUT_SECONDS))
 
 
 def _extract_status_code(exc: Exception) -> Optional[int]:
@@ -201,11 +239,15 @@ def _extract_status_code(exc: Exception) -> Optional[int]:
     return None
 
 
+def _is_timeout_exception(exc: Exception) -> bool:
+    return isinstance(exc, (TimeoutError, asyncio.TimeoutError)) or "timeout" in type(exc).__name__.lower()
+
+
 async def extract_with_gemini(
     raw_request: str,
     prescan: PreScanResult,
 ) -> Optional[LLMExtractionOutput]:
-    """Run Stage 2 Gemini extraction with automatic retry on 404/429/503 and explicit fallback diagnostics."""
+    """Run Stage 2 Gemini extraction across 3 model pools with 6s per-model timeout and 18s total budget."""
     if _GENAI_IMPORT_ERROR is not None:
         logger.warning(
             "Fallback triggered [import_error]: google-genai could not be imported (%s: %s)",
@@ -221,12 +263,9 @@ async def extract_with_gemini(
         )
         return None
 
-    primary_model = get_configured_model()
-    models_to_try = [primary_model]
-    if primary_model != FALLBACK_GEMINI_MODEL:
-        models_to_try.append(FALLBACK_GEMINI_MODEL)
-
-    total_timeout = _get_configured_timeout()
+    models_to_try = build_model_rotation_chain()
+    per_attempt_cap = _get_per_attempt_timeout_cap()
+    total_timeout = _get_total_timeout_budget()
     deadline = time.monotonic() + total_timeout
     prompt = _build_user_prompt(raw_request, prescan)
 
@@ -234,11 +273,15 @@ async def extract_with_gemini(
         remaining = deadline - time.monotonic()
         if remaining <= 0.05:
             logger.warning(
-                "Fallback triggered [timeout_budget_exhausted]: Exceeded %.2fs total timeout before calling model=%s.",
+                "Fallback triggered [timeout_budget_exhausted]: Exhausted %.2fs overall budget before calling model=%s.",
                 total_timeout,
                 model_name,
             )
             return None
+
+        attempt_timeout = min(per_attempt_cap, remaining)
+        attempt_started = time.monotonic()
+        has_next = idx + 1 < len(models_to_try)
 
         try:
             return await asyncio.wait_for(
@@ -247,39 +290,33 @@ async def extract_with_gemini(
                     api_key=api_key,
                     model_name=model_name,
                     prompt=prompt,
-                    timeout_seconds=remaining,
+                    timeout_seconds=attempt_timeout,
                 ),
-                timeout=remaining,
+                timeout=attempt_timeout,
             )
         except ValidationError as exc:
+            elapsed_ms = int((time.monotonic() - attempt_started) * 1000)
             logger.warning(
-                "Fallback triggered [schema_validation_error] on model=%s (%s): %s",
+                "Fallback triggered [schema_validation_error] on model=%s elapsed=%dms (%s): %s",
                 model_name,
-                type(exc).__name__,
-                exc,
-            )
-            return None
-        except (TimeoutError, asyncio.TimeoutError) as exc:
-            logger.warning(
-                "Fallback triggered [timeout] on model=%s after %.2fs (%s): %s",
-                model_name,
-                total_timeout,
+                elapsed_ms,
                 type(exc).__name__,
                 exc,
             )
             return None
         except Exception as exc:  # noqa: BLE001 — Failover invariant requires catching all upstream errors
+            elapsed_ms = int((time.monotonic() - attempt_started) * 1000)
             status_code = _extract_status_code(exc)
-            is_retryable_api_error = (
-                status_code in RETRYABLE_HTTP_STATUSES
-                and idx + 1 < len(models_to_try)
-                and (deadline - time.monotonic()) > 0.5
-            )
-            if is_retryable_api_error:
+            is_timeout = _is_timeout_exception(exc)
+            is_retryable = is_timeout or (status_code in RETRYABLE_HTTP_STATUSES)
+
+            if is_retryable and has_next and (deadline - time.monotonic()) > 0.1:
+                reason = f"HTTP {status_code}" if status_code is not None else "TimeoutError"
                 logger.warning(
-                    "Gemini model=%s returned HTTP %s (%s: %s); retrying with fallback model=%s.",
+                    "Gemini model=%s failed (%s, elapsed=%dms, %s: %s); rotating immediately to %s.",
                     model_name,
-                    status_code,
+                    reason,
+                    elapsed_ms,
                     type(exc).__name__,
                     exc,
                     models_to_try[idx + 1],
@@ -288,18 +325,20 @@ async def extract_with_gemini(
 
             if genai_errors is not None and isinstance(exc, genai_errors.APIError):
                 logger.warning(
-                    "Fallback triggered [api_error status=%s] on model=%s (%s): %s",
-                    status_code,
+                    "Fallback triggered [api_error model=%s status=%s elapsed=%dms] (%s): %s",
                     model_name,
+                    status_code,
+                    elapsed_ms,
                     type(exc).__name__,
                     exc,
                 )
             else:
                 logger.warning(
-                    "Fallback triggered [%s status=%s] on model=%s: %s",
-                    type(exc).__name__,
-                    status_code,
+                    "Fallback triggered [model=%s status=%s elapsed=%dms] (%s): %s",
                     model_name,
+                    status_code if status_code is not None else ("timeout" if is_timeout else "error"),
+                    elapsed_ms,
+                    type(exc).__name__,
                     exc,
                 )
             return None

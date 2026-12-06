@@ -296,8 +296,9 @@ def test_responsive_term_contextual_detection(monkeypatch) -> None:
 
 
 def test_gemini_client_invokes_interactions_api_with_schema(monkeypatch) -> None:
-    """Verify Stage 2 passes structured response_format, store=False, and timeout to Interactions API."""
+    """Verify Stage 2 disables SDK internal retries, sets store=False, and passes structured response_format."""
     from types import SimpleNamespace
+    from google.genai import types as genai_types
     from app.llm_extractor import _call_gemini_sync
     from app.prescan import run_prescan
 
@@ -330,23 +331,29 @@ def test_gemini_client_invokes_interactions_api_with_schema(monkeypatch) -> None
 
     monkeypatch.setattr("app.llm_extractor.genai.Client", FakeClient)
 
-    prescan = run_prescan("Need a 5-page marketing website.")
+    _ = run_prescan("Need a 5-page marketing website.")
     result = _call_gemini_sync(
         api_key="test-key",
-        model_name="gemini-4-hydrogen",
+        model_name="gemini-3.5-flash-lite",
         prompt="Need a 5-page marketing website.",
-        timeout_seconds=12.0,
+        timeout_seconds=6.0,
     )
     assert result.audit_items[0].category == "Deliverables"
-    assert captured["client_kwargs"] == {
-        "api_key": "test-key",
-        "http_options": {"timeout": 12000},
-    }
+    client_kwargs = captured["client_kwargs"]
+    assert isinstance(client_kwargs, dict)
+    assert client_kwargs["api_key"] == "test-key"
+    http_opts = client_kwargs["http_options"]
+    assert isinstance(http_opts, genai_types.HttpOptions)
+    assert http_opts.timeout == 6000
+    assert http_opts.retry_options is not None
+    assert http_opts.retry_options.attempts == 1
+    assert http_opts.retry_options.http_status_codes == []
+
     create_kwargs = captured["create_kwargs"]
     assert isinstance(create_kwargs, dict)
-    assert create_kwargs["model"] == "gemini-4-hydrogen"
+    assert create_kwargs["model"] == "gemini-3.5-flash-lite"
     assert create_kwargs["store"] is False
-    assert create_kwargs["timeout"] == 12.0
+    assert create_kwargs["timeout"] == 6.0
     assert create_kwargs["response_format"]["type"] == "text"
     assert create_kwargs["response_format"]["mime_type"] == "application/json"
     assert create_kwargs["generation_config"] == {"thinking_level": "low"}
@@ -437,3 +444,95 @@ def test_emoji_unicode_codepoint_indices_match_slice(monkeypatch) -> None:
         assert parsed.original_text[vt.start : vt.end] == vt.term
     assert parsed.vague_terms[0].start == 7
     assert parsed.vague_terms[0].term == "modern"
+
+
+def test_three_model_rotation_503_then_timeout_reaches_third_pool(monkeypatch, caplog) -> None:
+    """HTTP 503 on 3.5-flash-lite and TimeoutError on 3.8-flash rotate immediately to 2.5-flash-lite."""
+    from google.genai import errors as genai_errors
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+    called_models: list[str] = []
+
+    def fake_call_gemini(*, api_key: str, model_name: str, prompt: str, timeout_seconds: float):
+        assert timeout_seconds <= 6.0
+        called_models.append(model_name)
+        if model_name == "gemini-3.5-flash-lite":
+            raise genai_errors.APIError(503, {"error": {"message": "Unavailable", "status": "UNAVAILABLE"}})
+        if model_name == "gemini-3.8-flash":
+            raise TimeoutError("Simulated 6s attempt timeout")
+        return LLMExtractionOutput(
+            project_summary="Landing page",
+            audit_items=[
+                LLMExtractedAuditItem(
+                    category="Deliverables",
+                    status="Confirmed",
+                    summary="Landing page",
+                    source_quote="landing page",
+                    risk_note="Confirm copy.",
+                    draft_value="Landing page",
+                )
+            ],
+            client_questions=[],
+        )
+
+    monkeypatch.setattr("app.llm_extractor._call_gemini_sync", fake_call_gemini)
+
+    with caplog.at_level("WARNING"):
+        response = client.post("/api/analyze", json={"raw_request": "Need a landing page"})
+
+    assert response.status_code == 200
+    parsed = AnalyzeResponse.model_validate(response.json())
+    assert parsed.mode == "llm_verified"
+    assert called_models == ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"]
+    assert "gemini-3.5-flash-lite" in caplog.text
+    assert "HTTP 503" in caplog.text
+    assert "gemini-3.8-flash" in caplog.text
+    assert "TimeoutError" in caplog.text
+
+
+def test_non_scope_greeting_zero_confirmed_items_accepted_cleanly(monkeypatch) -> None:
+    """Short non-scope input returning 0 confirmed items, 6 Missing categories, and 4 P1 questions passes Stage 3."""
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+    fake_greeting_output = LLMExtractionOutput(
+        project_summary=None,
+        audit_items=[
+            LLMExtractedAuditItem(
+                category=cat,
+                status="Missing",
+                summary=f"No {cat.lower()} stated",
+                source_quote=None,
+                risk_note=f"{cat} is missing from greeting.",
+                draft_value=None,
+            )
+            for cat in CORE_CATEGORIES
+        ],
+        client_questions=[
+            LLMExtractedQuestion(priority="P1", category="Deliverables", question="What are you looking to build?"),
+            LLMExtractedQuestion(priority="P1", category="Features", question="Which core features are required?"),
+            LLMExtractedQuestion(priority="P1", category="Timeline", question="What is your target deadline?"),
+            LLMExtractedQuestion(priority="P1", category="Constraints", question="What is your budget and tech stack?"),
+        ],
+    )
+
+    def fake_call_gemini(**_kwargs):
+        return fake_greeting_output
+
+    monkeypatch.setattr("app.llm_extractor._call_gemini_sync", fake_call_gemini)
+
+    response = client.post("/api/analyze", json={"raw_request": "hello"})
+    assert response.status_code == 200
+    parsed = AnalyzeResponse.model_validate(response.json())
+    assert parsed.mode == "llm_verified"
+    assert parsed.draft_brief.project_summary == TO_BE_CONFIRMED
+    assert parsed.draft_brief.deliverables == []
+    assert parsed.draft_brief.confirmed_features == []
+    assert parsed.draft_brief.constraints == TO_BE_CONFIRMED
+    assert parsed.draft_brief.timeline == TO_BE_CONFIRMED
+    assert parsed.draft_brief.responsibilities == TO_BE_CONFIRMED
+    assert parsed.draft_brief.definition_of_done == TO_BE_CONFIRMED
+    assert all(item.status == "Missing" and item.quote_verified for item in parsed.audit_items)
+    assert sum(1 for q in parsed.client_questions if q.priority == "P1") == 4
