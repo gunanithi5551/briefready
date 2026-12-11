@@ -12,13 +12,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from .assembler import assemble_response
 from .fallback import run_deterministic_fallback
 from .llm_extractor import (
+    extract_reply_with_gemini,
     extract_with_gemini,
     get_configured_model,
     is_llm_configured,
     load_env_files,
 )
 from .prescan import run_prescan
-from .schemas import AnalyzeRequest, AnalyzeResponse, HealthResponse
+from .reply_analyzer import process_llm_reply, run_deterministic_reply_fallback
+from .schemas import (
+    AnalyzeReplyRequest,
+    AnalyzeReplyResponse,
+    AnalyzeRequest,
+    AnalyzeResponse,
+    HealthResponse,
+)
 from .verifier import verify_llm_audit_items
 
 # Ensure app.* diagnostic logs appear visibly in Uvicorn stderr without breaking pytest caplog
@@ -102,4 +110,36 @@ async def analyze(payload: AnalyzeRequest) -> AnalyzeResponse:
         audit_items=fb_items,
         draft_values=fb_draft_values,
         fallback_questions=fb_questions,
+    )
+
+
+@app.post("/api/analyze/reply", response_model=AnalyzeReplyResponse)
+async def analyze_reply(payload: AnalyzeReplyRequest) -> AnalyzeReplyResponse:
+    """Analyze a follow-up client reply against current_analysis with strict anti-hallucination verification."""
+    started = time.perf_counter()
+    reply_prescan = run_prescan(payload.client_reply)
+
+    llm_reply_result = await extract_reply_with_gemini(
+        payload.original_request,
+        payload.current_analysis,
+        payload.client_reply,
+        reply_prescan,
+    )
+
+    elapsed_ms = int((time.perf_counter() - started) * 1000)
+    if llm_reply_result is not None:
+        return process_llm_reply(
+            processing_ms=elapsed_ms,
+            original_request=payload.original_request,
+            current_analysis=payload.current_analysis,
+            client_reply=payload.client_reply,
+            llm_output=llm_reply_result,
+        )
+
+    return run_deterministic_reply_fallback(
+        processing_ms=elapsed_ms,
+        original_request=payload.original_request,
+        current_analysis=payload.current_analysis,
+        client_reply=payload.client_reply,
+        reply_prescan=reply_prescan,
     )

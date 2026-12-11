@@ -86,65 +86,22 @@ def _join_or_tbc(values: list[str]) -> str:
     return "; ".join(values) if values else TO_BE_CONFIRMED
 
 
-def assemble_response(
-    *,
-    mode: ModeType,
-    processing_ms: int,
-    original_text: str,
-    prescan: PreScanResult,
-    audit_items: list[AuditItem],
-    draft_values: list[Optional[str]],
-    raw_llm_questions: Optional[list[LLMExtractedQuestion]] = None,
-    fallback_questions: Optional[list[ClientQuestion]] = None,
-    llm_project_summary: Optional[str] = None,
-) -> AnalyzeResponse:
-    """Assemble final strictly-locked AnalyzeResponse from verified audit items."""
-    complete_items, complete_values = _ensure_all_categories(audit_items, draft_values)
-
-    deliverables = _confirmed_values_for("Deliverables", complete_items, complete_values)
-    confirmed_features = _confirmed_values_for("Features", complete_items, complete_values)
-    constraints_list = _confirmed_values_for("Constraints", complete_items, complete_values)
-    timeline_list = _confirmed_values_for("Timeline", complete_items, complete_values)
-    responsibilities_list = _confirmed_values_for("Responsibilities", complete_items, complete_values)
-    dod_list = _confirmed_values_for("Definition of Done", complete_items, complete_values)
-
-    # Strict 'To be confirmed' lock on project_summary:
-    # Build strictly from verified Confirmed deliverables/features so ungrounded LLM text cannot leak in.
-    if deliverables or confirmed_features:
-        summary_parts: list[str] = []
-        if deliverables:
-            summary_parts.append(f"Deliverables: {', '.join(deliverables)}")
-        if confirmed_features:
-            summary_parts.append(f"Features: {', '.join(confirmed_features)}")
-        project_summary = " | ".join(summary_parts)
-    else:
-        project_summary = TO_BE_CONFIRMED
-
-    draft_brief = DraftBrief(
-        project_summary=project_summary,
-        deliverables=deliverables,
-        confirmed_features=confirmed_features,
-        constraints=_join_or_tbc(constraints_list),
-        timeline=_join_or_tbc(timeline_list),
-        responsibilities=_join_or_tbc(responsibilities_list),
-        definition_of_done=_join_or_tbc(dod_list),
-    )
-
-    # Build checklist: verified confirmed deliverables/features + explicit TBC items for unresolved gaps
+def build_checklist(draft_brief: DraftBrief) -> list[ChecklistItem]:
+    """Build freelancer checklist from verified DraftBrief fields."""
     checklist: list[ChecklistItem] = []
     chk_idx = 1
-    for deliv in deliverables:
+    for deliv in draft_brief.deliverables:
         checklist.append(
             ChecklistItem(id=f"chk-{chk_idx}", text=deliv, status="Confirmed", checked=False)
         )
         chk_idx += 1
-    for feat in confirmed_features:
+    for feat in draft_brief.confirmed_features:
         checklist.append(
             ChecklistItem(id=f"chk-{chk_idx}", text=f"Implement {feat}", status="Confirmed", checked=False)
         )
         chk_idx += 1
 
-    if not deliverables:
+    if not draft_brief.deliverables:
         checklist.append(
             ChecklistItem(
                 id=f"chk-{chk_idx}",
@@ -154,7 +111,7 @@ def assemble_response(
             )
         )
         chk_idx += 1
-    if not confirmed_features:
+    if not draft_brief.confirmed_features:
         checklist.append(
             ChecklistItem(
                 id=f"chk-{chk_idx}",
@@ -203,6 +160,54 @@ def assemble_response(
                 checked=False,
             )
         )
+    return checklist
+
+
+def assemble_response(
+    *,
+    mode: ModeType,
+    processing_ms: int,
+    original_text: str,
+    prescan: PreScanResult,
+    audit_items: list[AuditItem],
+    draft_values: list[Optional[str]],
+    raw_llm_questions: Optional[list[LLMExtractedQuestion]] = None,
+    fallback_questions: Optional[list[ClientQuestion]] = None,
+    llm_project_summary: Optional[str] = None,
+) -> AnalyzeResponse:
+    """Assemble final strictly-locked AnalyzeResponse from verified audit items."""
+    complete_items, complete_values = _ensure_all_categories(audit_items, draft_values)
+
+    deliverables = _confirmed_values_for("Deliverables", complete_items, complete_values)
+    confirmed_features = _confirmed_values_for("Features", complete_items, complete_values)
+    constraints_list = _confirmed_values_for("Constraints", complete_items, complete_values)
+    timeline_list = _confirmed_values_for("Timeline", complete_items, complete_values)
+    responsibilities_list = _confirmed_values_for("Responsibilities", complete_items, complete_values)
+    dod_list = _confirmed_values_for("Definition of Done", complete_items, complete_values)
+
+    # Strict 'To be confirmed' lock on project_summary:
+    # Build strictly from verified Confirmed deliverables/features so ungrounded LLM text cannot leak in.
+    if deliverables or confirmed_features:
+        summary_parts: list[str] = []
+        if deliverables:
+            summary_parts.append(f"Deliverables: {', '.join(deliverables)}")
+        if confirmed_features:
+            summary_parts.append(f"Features: {', '.join(confirmed_features)}")
+        project_summary = " | ".join(summary_parts)
+    else:
+        project_summary = TO_BE_CONFIRMED
+
+    draft_brief = DraftBrief(
+        project_summary=project_summary,
+        deliverables=deliverables,
+        confirmed_features=confirmed_features,
+        constraints=_join_or_tbc(constraints_list),
+        timeline=_join_or_tbc(timeline_list),
+        responsibilities=_join_or_tbc(responsibilities_list),
+        definition_of_done=_join_or_tbc(dod_list),
+    )
+
+    checklist = build_checklist(draft_brief)
 
     # Link & assemble prioritized client questions
     audit_by_cat_non_confirmed: dict[str, str] = {}

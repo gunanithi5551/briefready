@@ -6,10 +6,12 @@ export type Category =
   | "Responsibilities"
   | "Definition of Done";
 
-export type AuditStatus = "Confirmed" | "Unclear" | "Missing";
+export type AuditStatus = "Confirmed" | "Unclear" | "Missing" | "Conflict";
 export type ChecklistStatus = "Confirmed" | "To be confirmed";
 export type QuestionPriority = "P1" | "P2" | "P3";
 export type AnalysisMode = "llm_verified" | "deterministic_fallback";
+export type EvolutionChangeType = "resolved" | "updated" | "conflict" | "added";
+export type ConflictChoice = "msg1" | "msg2";
 
 export interface VagueTerm {
   term: string;
@@ -23,6 +25,14 @@ export interface QuoteSpan {
   end: number;
 }
 
+export interface ConflictDetails {
+  msg1_quote: string;
+  msg1_span: QuoteSpan;
+  msg2_quote: string;
+  msg2_span: QuoteSpan;
+  summary: string;
+}
+
 export interface AuditItem {
   id: string;
   category: Category;
@@ -32,6 +42,8 @@ export interface AuditItem {
   quote_span: QuoteSpan;
   quote_verified: boolean;
   risk_note: string;
+  source_message?: 1 | 2;
+  conflict_details?: ConflictDetails | null;
 }
 
 export interface DraftBrief {
@@ -57,6 +69,28 @@ export interface ClientQuestion {
   category: string;
   question: string;
   linked_audit_id: string | null;
+  resolved?: boolean;
+  resolved_by_quote?: string | null;
+  resolved_span?: [number, number] | null;
+}
+
+export interface EvolutionDiffItem {
+  id: string;
+  field: string;
+  category: string;
+  previous_value: string | null;
+  new_value: string | null;
+  change_type: EvolutionChangeType;
+  source_message: 2;
+  source_quote: string | null;
+  quote_span: QuoteSpan;
+}
+
+export interface EvolutionSummary {
+  resolved_count: number;
+  conflict_count: number;
+  answered_questions_count: number;
+  added_count: number;
 }
 
 export interface AnalyzeResponse {
@@ -70,13 +104,28 @@ export interface AnalyzeResponse {
   client_questions: ClientQuestion[];
 }
 
+export interface AnalyzeReplyResponse extends AnalyzeResponse {
+  client_reply: string;
+  evolution_diff: EvolutionDiffItem[];
+  evolution_summary: EvolutionSummary;
+}
+
 export interface EditableWorkspaceState {
   draft_brief: DraftBrief;
   checklist: ChecklistItem[];
   client_questions: ClientQuestion[];
+  conflict_choices?: Record<string, ConflictChoice>;
 }
 
 export type ActiveHighlight =
-  | { kind: "audit"; id: string; nonce: number }
-  | { kind: "vague"; start: number; end: number; nonce: number }
+  | { kind: "audit"; id: string; message?: 1 | 2; nonce: number }
+  | { kind: "vague"; start: number; end: number; message?: 1 | 2; nonce: number }
+  | {
+      kind: "span";
+      start: number;
+      end: number;
+      message: 1 | 2;
+      variant?: "emerald" | "amber" | "rose";
+      nonce: number;
+    }
   | null;

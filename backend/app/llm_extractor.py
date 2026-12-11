@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import re
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional, TypeVar
 
 from dotenv import dotenv_values
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from .prescan import PreScanResult
-from .schemas import LLMExtractionOutput
+from .schemas import AnalyzeResponse, LLMExtractionOutput, LLMReplyExtractionOutput
 
 try:
     from google import genai
@@ -65,6 +66,23 @@ CRITICAL GROUNDING RULES (NEVER VIOLATE):
   - P1: Launch/scope blockers (missing deliverables, deadlines, budget ceiling, core features, sign-off criteria)
   - P2: Clarifications (vague terms, content ownership, hosting/deployment, integrations)
   - P3: Nice-to-have polish or optional edge cases
+"""
+
+_REPLY_SYSTEM_INSTRUCTION = """You are BriefReady's anti-hallucination requirements diff auditor.
+You are given:
+1. The original client request (Msg 1)
+2. The current audited analysis (audit items, draft brief, and open client questions)
+3. A follow-up client reply (Msg 2) inside <client_reply> tags
+
+CRITICAL GROUNDING RULES (NEVER VIOLATE):
+- Extract ONLY facts explicitly stated in <client_reply>. NEVER invent, assume, or extrapolate requirements.
+- Every finding in `reply_findings` and every item in `answered_questions` MUST include `source_quote` copied as an EXACT VERBATIM SUBSTRING from <client_reply> (exact words, punctuation, and casing).
+- Use `action: "resolve_gap"` when Msg 2 answers a `Missing` or `Unclear` audit item or `"To be confirmed"` brief field.
+- Use `action: "add_new"` when Msg 2 introduces a new concrete requirement, deliverable, feature, or constraint not already in Msg 1.
+- Use `action: "conflict"` ONLY when Msg 2 directly contradicts an existing `Confirmed` Msg 1 fact (e.g., budget, timeline, page count, or core deliverable). Set `conflicting_audit_id` to that Msg 1 audit item's `id` and provide a concise `conflict_summary`.
+- If a statement in Msg 2 is subjective or ambiguous, set `status: "Unclear"` and `draft_value: null`.
+- Populate `draft_value` ONLY when `status: "Confirmed"` and directly supported by `source_quote`.
+- In `answered_questions`, map each resolved `question_id` from `current_analysis.client_questions` to the exact verbatim `source_quote` in <client_reply> that answers it.
 """
 
 
@@ -159,14 +177,58 @@ def _build_user_prompt(raw_request: str, prescan: PreScanResult) -> str:
     )
 
 
-def _call_gemini_sync(
+def _build_reply_user_prompt(
+    original_request: str,
+    current_analysis: AnalyzeResponse,
+    client_reply: str,
+    reply_prescan: PreScanResult,
+) -> str:
+    """Build Stage 2 reply-diff prompt anchored with Msg 1 analysis and Stage 1 hints."""
+    compact_items = [
+        {
+            "id": item.id,
+            "category": item.category,
+            "status": item.status,
+            "summary": item.summary,
+            "source_quote": item.source_quote,
+        }
+        for item in current_analysis.audit_items
+    ]
+    compact_questions = [
+        {
+            "id": q.id,
+            "category": q.category,
+            "priority": q.priority,
+            "question": q.question,
+            "resolved": q.resolved,
+        }
+        for q in current_analysis.client_questions
+    ]
+    return (
+        "Analyze the follow-up <client_reply> against the existing analysis. "
+        "Copy every `source_quote` verbatim from inside <client_reply>.\n\n"
+        f"<original_request>\n{original_request}\n</original_request>\n\n"
+        f"Current Audit Items:\n{json.dumps(compact_items, ensure_ascii=False)}\n\n"
+        f"Current Draft Brief:\n{current_analysis.draft_brief.model_dump_json()}\n\n"
+        f"Open Client Questions:\n{json.dumps(compact_questions, ensure_ascii=False)}\n\n"
+        f"Stage 1 Deterministic Hints on Reply:\n{reply_prescan.prompt_summary()}\n\n"
+        f"<client_reply>\n{client_reply}\n</client_reply>"
+    )
+
+
+_TModel = TypeVar("_TModel", bound=BaseModel)
+
+
+def _call_gemini_sync_schema(
     *,
     api_key: str,
     model_name: str,
+    system_instruction: str,
     prompt: str,
+    response_schema: type[_TModel],
     timeout_seconds: float,
-) -> LLMExtractionOutput:
-    """Execute synchronous google-genai Interactions API call with internal SDK retries disabled."""
+) -> _TModel:
+    """Execute synchronous google-genai Interactions API call for any Pydantic schema."""
     if genai is None or genai_types is None:
         raise ImportError(f"google-genai package unavailable: {_GENAI_IMPORT_ERROR}")
 
@@ -181,12 +243,12 @@ def _call_gemini_sync(
 
     kwargs: dict[str, object] = {
         "model": model_name,
-        "system_instruction": _SYSTEM_INSTRUCTION,
+        "system_instruction": system_instruction,
         "input": prompt,
         "response_format": {
             "type": "text",
             "mime_type": "application/json",
-            "schema": LLMExtractionOutput.model_json_schema(),
+            "schema": response_schema.model_json_schema(),
         },
         "store": False,
         "timeout": timeout_seconds,
@@ -198,7 +260,43 @@ def _call_gemini_sync(
     raw_json = _extract_interaction_text(interaction)
     if not raw_json:
         raise ValueError("Gemini Interactions API returned empty output_text.")
-    return LLMExtractionOutput.model_validate_json(raw_json)
+    return response_schema.model_validate_json(raw_json)
+
+
+def _call_gemini_sync(
+    *,
+    api_key: str,
+    model_name: str,
+    prompt: str,
+    timeout_seconds: float,
+) -> LLMExtractionOutput:
+    """Execute synchronous google-genai Interactions API call with internal SDK retries disabled."""
+    return _call_gemini_sync_schema(
+        api_key=api_key,
+        model_name=model_name,
+        system_instruction=_SYSTEM_INSTRUCTION,
+        prompt=prompt,
+        response_schema=LLMExtractionOutput,
+        timeout_seconds=timeout_seconds,
+    )
+
+
+def _call_gemini_reply_sync(
+    *,
+    api_key: str,
+    model_name: str,
+    prompt: str,
+    timeout_seconds: float,
+) -> LLMReplyExtractionOutput:
+    """Execute synchronous google-genai Interactions API call for client_reply extraction."""
+    return _call_gemini_sync_schema(
+        api_key=api_key,
+        model_name=model_name,
+        system_instruction=_REPLY_SYSTEM_INSTRUCTION,
+        prompt=prompt,
+        response_schema=LLMReplyExtractionOutput,
+        timeout_seconds=timeout_seconds,
+    )
 
 
 def _get_per_attempt_timeout_cap() -> float:
@@ -243,11 +341,11 @@ def _is_timeout_exception(exc: Exception) -> bool:
     return isinstance(exc, (TimeoutError, asyncio.TimeoutError)) or "timeout" in type(exc).__name__.lower()
 
 
-async def extract_with_gemini(
-    raw_request: str,
-    prescan: PreScanResult,
-) -> Optional[LLMExtractionOutput]:
-    """Run Stage 2 Gemini extraction across 3 model pools with 6s per-model timeout and 18s total budget."""
+async def _run_with_model_rotation(
+    prompt: str,
+    sync_caller: Callable[..., _TModel],
+) -> Optional[_TModel]:
+    """Run a Gemini extraction call across 3 model pools with 6s per-model timeout and 18s total budget."""
     if _GENAI_IMPORT_ERROR is not None:
         logger.warning(
             "Fallback triggered [import_error]: google-genai could not be imported (%s: %s)",
@@ -267,7 +365,6 @@ async def extract_with_gemini(
     per_attempt_cap = _get_per_attempt_timeout_cap()
     total_timeout = _get_total_timeout_budget()
     deadline = time.monotonic() + total_timeout
-    prompt = _build_user_prompt(raw_request, prescan)
 
     for idx, model_name in enumerate(models_to_try):
         remaining = deadline - time.monotonic()
@@ -286,7 +383,7 @@ async def extract_with_gemini(
         try:
             return await asyncio.wait_for(
                 asyncio.to_thread(
-                    _call_gemini_sync,
+                    sync_caller,
                     api_key=api_key,
                     model_name=model_name,
                     prompt=prompt,
@@ -344,3 +441,28 @@ async def extract_with_gemini(
             return None
 
     return None
+
+
+async def extract_with_gemini(
+    raw_request: str,
+    prescan: PreScanResult,
+) -> Optional[LLMExtractionOutput]:
+    """Run Stage 2 Gemini extraction across 3 model pools with 6s per-model timeout and 18s total budget."""
+    prompt = _build_user_prompt(raw_request, prescan)
+    return await _run_with_model_rotation(prompt, _call_gemini_sync)
+
+
+async def extract_reply_with_gemini(
+    original_request: str,
+    current_analysis: AnalyzeResponse,
+    client_reply: str,
+    reply_prescan: PreScanResult,
+) -> Optional[LLMReplyExtractionOutput]:
+    """Run Stage 2 Gemini reply-diff extraction across 3 model pools."""
+    prompt = _build_reply_user_prompt(
+        original_request,
+        current_analysis,
+        client_reply,
+        reply_prescan,
+    )
+    return await _run_with_model_rotation(prompt, _call_gemini_reply_sync)

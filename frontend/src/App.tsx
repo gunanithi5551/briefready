@@ -7,12 +7,15 @@ import { EvidencePane } from "./components/EvidencePane";
 import { ExportActionBar } from "./components/ExportActionBar";
 import { QuestionsTab } from "./components/QuestionsTab";
 import { ToastBanner, type ToastMessage } from "./components/ToastBanner";
-import type { SampleRequest } from "./data/samples";
+import { SAMPLE_REQUESTS, type SampleRequest } from "./data/samples";
 import type {
   ActiveHighlight,
+  AnalyzeReplyResponse,
   AnalyzeResponse,
+  AuditItem,
   ChecklistItem,
   ClientQuestion,
+  ConflictChoice,
   DraftBrief,
   EditableWorkspaceState,
   VagueTerm,
@@ -42,21 +45,33 @@ const TAB_CONFIG: Array<{ id: RightTabId; label: string }> = [
 
 export default function App() {
   const [rawInput, setRawInput] = useState<string>("");
-  const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
+  const [analysis, setAnalysis] = useState<AnalyzeResponse | AnalyzeReplyResponse | null>(null);
   const [editable, setEditable] = useState<EditableWorkspaceState | null>(null);
   const [hasEdits, setHasEdits] = useState(false);
   const [isEditingInput, setIsEditingInput] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [replyInput, setReplyInput] = useState<string>("");
+  const [isAnalyzingReply, setIsAnalyzingReply] = useState(false);
+  const [replyValidationError, setReplyValidationError] = useState<string | null>(null);
+  const [activeMessage, setActiveMessage] = useState<1 | 2>(1);
+  const [isReplyDrawerOpen, setIsReplyDrawerOpen] = useState(false);
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<RightTabId>("audit");
   const [activeHighlight, setActiveHighlight] = useState<ActiveHighlight>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const replyAbortRef = useRef<AbortController | null>(null);
   const tabRefs = useRef<Record<RightTabId, HTMLButtonElement | null>>({
     audit: null,
     brief: null,
     questions: null,
   });
+
+  useEffect(() => {
+    return () => {
+      replyAbortRef.current?.abort();
+    };
+  }, []);
 
   // Restore last session and any persisted local edits on load
   useEffect(() => {
@@ -65,6 +80,10 @@ export default function App() {
     setAnalysis(savedAnalysis);
     setRawInput(savedAnalysis.original_text);
     setIsEditingInput(false);
+    if ("client_reply" in savedAnalysis && savedAnalysis.client_reply) {
+      setReplyInput(savedAnalysis.client_reply);
+      setActiveMessage(2);
+    }
 
     const savedEdits = loadDraftEdits(savedAnalysis.original_text);
     if (savedEdits) {
@@ -90,7 +109,12 @@ export default function App() {
       return;
     }
 
+    replyAbortRef.current?.abort();
     setValidationError(null);
+    setReplyValidationError(null);
+    setReplyInput("");
+    setIsReplyDrawerOpen(false);
+    setActiveMessage(1);
     setIsLoading(true);
     setActiveSampleId(sampleId);
 
@@ -140,6 +164,95 @@ export default function App() {
     }
   }, []);
 
+  const runReplyAnalysis = useCallback(
+    async (overrideText?: string) => {
+      if (!analysis || isAnalyzingReply) return;
+      const textToAnalyze = overrideText ?? replyInput;
+
+      if (!textToAnalyze || !textToAnalyze.trim()) {
+        setReplyValidationError("Paste a client reply before analyzing.");
+        return;
+      }
+      if (Array.from(textToAnalyze).length > 15000) {
+        setReplyValidationError("Client reply must be 15,000 characters or fewer.");
+        return;
+      }
+
+      replyAbortRef.current?.abort();
+      const controller = new AbortController();
+      replyAbortRef.current = controller;
+
+      setReplyValidationError(null);
+      setIsAnalyzingReply(true);
+
+      try {
+        const response = await fetch("/api/analyze/reply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            original_request: analysis.original_text,
+            current_analysis: analysis,
+            client_reply: textToAnalyze,
+          }),
+        });
+
+        if (!response.ok) {
+          let message = `Reply analysis failed (${response.status})`;
+          try {
+            const errJson = await response.json();
+            if (typeof errJson?.detail === "string") {
+              message = errJson.detail;
+            } else if (Array.isArray(errJson?.detail) && errJson.detail[0]?.msg) {
+              message = errJson.detail[0].msg;
+            }
+          } catch {
+            // Keep generic error message
+          }
+          setReplyValidationError(message);
+          return;
+        }
+
+        const data = (await response.json()) as AnalyzeReplyResponse;
+        setAnalysis(data);
+        saveLastAnalysis(data);
+
+        const nextEditable = toEditableState(data);
+        setEditable(nextEditable);
+        saveDraftEdits(data.original_text, nextEditable);
+        setHasEdits(false);
+
+        setIsEditingInput(false);
+        setIsReplyDrawerOpen(false);
+        setActiveMessage(2);
+        setActiveHighlight(null);
+        setActiveTab("audit");
+        showToast("Client reply merged into Brief Evolution");
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        setReplyValidationError(
+          "Unable to reach the BriefReady API. Ensure the backend server is running."
+        );
+      } finally {
+        setIsAnalyzingReply(false);
+      }
+    },
+    [analysis, isAnalyzingReply, replyInput, showToast]
+  );
+
+  const matchingSample = activeSampleId
+    ? SAMPLE_REQUESTS.find((s) => s.id === activeSampleId) ?? null
+    : null;
+
+  const handleLoadSampleReply = () => {
+    if (!matchingSample) return;
+    setReplyInput(matchingSample.sampleReply);
+    setReplyValidationError(null);
+    void runReplyAnalysis(matchingSample.sampleReply);
+  };
+
   const handleSelectSample = (sample: SampleRequest) => {
     setRawInput(sample.text);
     setValidationError(null);
@@ -147,6 +260,7 @@ export default function App() {
   };
 
   const handleResetWorkspace = () => {
+    replyAbortRef.current?.abort();
     if (analysis) {
       clearDraftEdits(analysis.original_text);
     }
@@ -155,6 +269,10 @@ export default function App() {
     setEditable(null);
     setHasEdits(false);
     setRawInput("");
+    setReplyInput("");
+    setReplyValidationError(null);
+    setIsReplyDrawerOpen(false);
+    setActiveMessage(1);
     setActiveSampleId(null);
     setActiveHighlight(null);
     setValidationError(null);
@@ -192,24 +310,110 @@ export default function App() {
     showToast("Restored extracted brief, checklist, and questions");
   };
 
-  const handleJumpToAudit = (auditId: string) => {
+  const handleResolveConflict = (item: AuditItem, choice: ConflictChoice) => {
+    if (!editable || !analysis) return;
+
+    const evolutionDiff =
+      "evolution_diff" in analysis && Array.isArray(analysis.evolution_diff)
+        ? analysis.evolution_diff
+        : [];
+    const matchingDiff = evolutionDiff.find(
+      (d) => d.category === item.category && d.change_type === "conflict"
+    );
+
+    const chosenValue =
+      choice === "msg1"
+        ? matchingDiff?.previous_value || item.conflict_details?.msg1_quote || ""
+        : matchingDiff?.new_value || item.conflict_details?.msg2_quote || "";
+
+    const nextBrief: DraftBrief = {
+      ...editable.draft_brief,
+      deliverables: [...editable.draft_brief.deliverables],
+      confirmed_features: [...editable.draft_brief.confirmed_features],
+    };
+
+    if (chosenValue) {
+      switch (item.category) {
+        case "Constraints":
+          nextBrief.constraints = chosenValue;
+          break;
+        case "Timeline":
+          nextBrief.timeline = chosenValue;
+          break;
+        case "Responsibilities":
+          nextBrief.responsibilities = chosenValue;
+          break;
+        case "Definition of Done":
+          nextBrief.definition_of_done = chosenValue;
+          break;
+        case "Deliverables":
+          nextBrief.deliverables = [chosenValue];
+          break;
+        case "Features":
+          nextBrief.confirmed_features = [chosenValue];
+          break;
+      }
+    }
+
+    persistEditable({
+      ...editable,
+      draft_brief: nextBrief,
+      conflict_choices: {
+        ...(editable.conflict_choices ?? {}),
+        [item.id]: choice,
+      },
+    });
+    showToast(
+      `Updated ${item.category} using ${choice === "msg1" ? "Msg 1" : "Msg 2"}`
+    );
+  };
+
+  const handleJumpToAudit = (auditId: string, message: 1 | 2 = 1) => {
     setIsEditingInput(false);
-    setActiveHighlight({ kind: "audit", id: auditId, nonce: Date.now() });
+    setActiveMessage(message);
+    setActiveHighlight({ kind: "audit", id: auditId, message, nonce: Date.now() });
+  };
+
+  const handleJumpToSpan = (
+    message: 1 | 2,
+    start: number,
+    end: number,
+    variant: "emerald" | "amber" | "rose" = "emerald"
+  ) => {
+    setIsEditingInput(false);
+    setActiveMessage(message);
+    setActiveHighlight({
+      kind: "span",
+      message,
+      start,
+      end,
+      variant,
+      nonce: Date.now(),
+    });
   };
 
   const handleJumpToVagueTerm = (term: VagueTerm) => {
     setIsEditingInput(false);
+    setActiveMessage(1);
     setActiveHighlight({
       kind: "vague",
       start: term.start,
       end: term.end,
+      message: 1,
       nonce: Date.now(),
     });
   };
 
   const handleSelectAuditFromText = (auditId: string) => {
+    const item = analysis?.audit_items.find((a) => a.id === auditId);
+    const targetMsg: 1 | 2 = item?.source_message === 2 ? 2 : 1;
     setActiveTab("audit");
-    setActiveHighlight({ kind: "audit", id: auditId, nonce: Date.now() });
+    setActiveHighlight({
+      kind: "audit",
+      id: auditId,
+      message: targetMsg,
+      nonce: Date.now(),
+    });
   };
 
   const copyToClipboard = async (text: string, label: string) => {
@@ -271,6 +475,20 @@ export default function App() {
             onToggleEdit={setIsEditingInput}
             onResetWorkspace={handleResetWorkspace}
             onSelectAuditFromText={handleSelectAuditFromText}
+            replyInput={replyInput}
+            onReplyInputChange={(val) => {
+              setReplyInput(val);
+              if (replyValidationError) setReplyValidationError(null);
+            }}
+            isAnalyzingReply={isAnalyzingReply}
+            replyValidationError={replyValidationError}
+            activeMessage={activeMessage}
+            onActiveMessageChange={setActiveMessage}
+            isReplyDrawerOpen={isReplyDrawerOpen}
+            onToggleReplyDrawer={setIsReplyDrawerOpen}
+            matchingSampleReply={matchingSample?.sampleReply ?? null}
+            onAnalyzeReply={(overrideText) => void runReplyAnalysis(overrideText)}
+            onLoadSampleReply={handleLoadSampleReply}
           />
 
           {/* Right Pane — 3-Tab Analysis Workbench + Sticky Export Bar */}
@@ -362,6 +580,17 @@ export default function App() {
                       activeHighlight={activeHighlight}
                       onJumpToAudit={handleJumpToAudit}
                       onJumpToVagueTerm={handleJumpToVagueTerm}
+                      evolutionDiff={
+                        "evolution_diff" in analysis ? analysis.evolution_diff : []
+                      }
+                      evolutionSummary={
+                        "evolution_summary" in analysis
+                          ? analysis.evolution_summary
+                          : null
+                      }
+                      conflictChoices={editable.conflict_choices ?? {}}
+                      onResolveConflict={handleResolveConflict}
+                      onJumpToSpan={handleJumpToSpan}
                     />
                   </div>
 
@@ -392,6 +621,7 @@ export default function App() {
                       hasEdits={hasEdits}
                       onUpdateQuestions={handleUpdateQuestions}
                       onJumpToAudit={handleJumpToAudit}
+                      onJumpToSpan={handleJumpToSpan}
                       onResetToExtracted={handleResetToExtracted}
                     />
                   </div>
@@ -420,7 +650,8 @@ export default function App() {
                     formatFullMarkdownDocument(
                       editable,
                       analysis.original_text,
-                      analysis.mode
+                      analysis.mode,
+                      "client_reply" in analysis ? analysis.client_reply : null
                     )
                   );
                   showToast("Downloaded briefready-draft.md");

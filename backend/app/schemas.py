@@ -23,9 +23,11 @@ CORE_CATEGORIES: tuple[CategoryType, ...] = (
 )
 
 AuditStatusType = Literal["Confirmed", "Unclear", "Missing"]
+ReplyAuditStatusType = Literal["Confirmed", "Unclear", "Missing", "Conflict"]
 ChecklistStatusType = Literal["Confirmed", "To be confirmed"]
 QuestionPriorityType = Literal["P1", "P2", "P3"]
 ModeType = Literal["llm_verified", "deterministic_fallback"]
+EvolutionChangeType = Literal["resolved", "updated", "conflict", "added"]
 
 TO_BE_CONFIRMED = "To be confirmed"
 
@@ -75,17 +77,29 @@ class QuoteSpan(BaseModel):
     end: int = Field(default=0, ge=0)
 
 
+class ConflictDetails(BaseModel):
+    """Evidence pair showing a direct contradiction between Msg 1 and Msg 2."""
+
+    msg1_quote: str
+    msg1_span: QuoteSpan
+    msg2_quote: str
+    msg2_span: QuoteSpan
+    summary: str
+
+
 class AuditItem(BaseModel):
     """Single audited scope finding backed by verbatim quote verification."""
 
     id: str
     category: CategoryType
-    status: AuditStatusType
+    status: ReplyAuditStatusType
     summary: str
     source_quote: Optional[str] = None
     quote_span: QuoteSpan = Field(default_factory=QuoteSpan)
     quote_verified: bool
     risk_note: str
+    source_message: Literal[1, 2] = 1
+    conflict_details: Optional[ConflictDetails] = None
 
 
 class DraftBrief(BaseModel):
@@ -117,6 +131,9 @@ class ClientQuestion(BaseModel):
     category: str
     question: str
     linked_audit_id: Optional[str] = None
+    resolved: bool = False
+    resolved_by_quote: Optional[str] = None
+    resolved_span: Optional[list[int]] = None
 
 
 class AnalyzeResponse(BaseModel):
@@ -130,6 +147,64 @@ class AnalyzeResponse(BaseModel):
     draft_brief: DraftBrief
     checklist: list[ChecklistItem]
     client_questions: list[ClientQuestion]
+
+
+class AnalyzeReplyRequest(BaseModel):
+    """Input payload for POST /api/analyze/reply."""
+
+    model_config = ConfigDict(str_strip_whitespace=False)
+
+    original_request: str = Field(
+        ...,
+        description="Original Msg 1 client request (1 to 15,000 characters).",
+    )
+    current_analysis: AnalyzeResponse
+    client_reply: str = Field(
+        ...,
+        description="Follow-up Msg 2 client reply (1 to 15,000 characters).",
+    )
+
+    @field_validator("original_request", "client_reply")
+    @classmethod
+    def validate_non_empty_text(cls, value: str, info: object) -> str:
+        """Ensure text fields are non-empty after whitespace check without mutating indices."""
+        field_name = getattr(info, "field_name", "text")
+        if not value or not value.strip():
+            raise ValueError(f"{field_name} must not be empty or whitespace-only.")
+        if len(value) > 15000:
+            raise ValueError(f"{field_name} must not exceed 15,000 characters.")
+        return value
+
+
+class EvolutionDiffItem(BaseModel):
+    """Single requirement evolution entry produced from client_reply."""
+
+    id: str
+    field: str
+    category: str
+    previous_value: Optional[str] = None
+    new_value: Optional[str] = None
+    change_type: EvolutionChangeType
+    source_message: Literal[2] = 2
+    source_quote: Optional[str] = None
+    quote_span: QuoteSpan = Field(default_factory=QuoteSpan)
+
+
+class EvolutionSummary(BaseModel):
+    """Aggregate counts of brief evolution from client_reply."""
+
+    resolved_count: int = Field(default=0, ge=0)
+    conflict_count: int = Field(default=0, ge=0)
+    answered_questions_count: int = Field(default=0, ge=0)
+    added_count: int = Field(default=0, ge=0)
+
+
+class AnalyzeReplyResponse(AnalyzeResponse):
+    """Extended output contract for POST /api/analyze/reply."""
+
+    client_reply: str
+    evolution_diff: list[EvolutionDiffItem] = Field(default_factory=list)
+    evolution_summary: EvolutionSummary = Field(default_factory=EvolutionSummary)
 
 
 class LLMExtractedAuditItem(BaseModel):
@@ -170,3 +245,49 @@ class LLMExtractionOutput(BaseModel):
     )
     audit_items: list[LLMExtractedAuditItem]
     client_questions: list[LLMExtractedQuestion]
+
+
+class LLMReplyFinding(BaseModel):
+    """Structured finding extracted from Msg 2 client_reply against current_analysis."""
+
+    category: CategoryType
+    status: Literal["Confirmed", "Unclear"]
+    action: Literal["resolve_gap", "add_new", "conflict"]
+    summary: str = Field(
+        description="Concise factual finding grounded in source_quote from client_reply."
+    )
+    source_quote: Optional[str] = Field(
+        default=None,
+        description="Exact verbatim substring from client_reply.",
+    )
+    risk_note: str = Field(
+        description="Concise explanation of scope, timeline, or conflict risk."
+    )
+    draft_value: Optional[str] = Field(
+        default=None,
+        description="Short canonical requirement phrase ONLY when status is Confirmed.",
+    )
+    conflicting_audit_id: Optional[str] = Field(
+        default=None,
+        description="ID of the Confirmed Msg 1 audit item contradicted by this finding, if action is conflict.",
+    )
+    conflict_summary: Optional[str] = Field(
+        default=None,
+        description="Concise description of the contradiction when action is conflict.",
+    )
+
+
+class LLMResolvedQuestion(BaseModel):
+    """Mapping from an existing ClientQuestion ID to the verbatim quote in client_reply that answers it."""
+
+    question_id: str
+    source_quote: str = Field(
+        description="Exact verbatim substring from client_reply answering this question."
+    )
+
+
+class LLMReplyExtractionOutput(BaseModel):
+    """Top-level schema-constrained JSON output expected from Gemini for client_reply."""
+
+    reply_findings: list[LLMReplyFinding] = Field(default_factory=list)
+    answered_questions: list[LLMResolvedQuestion] = Field(default_factory=list)

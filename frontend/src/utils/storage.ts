@@ -1,4 +1,8 @@
-import type { AnalyzeResponse, EditableWorkspaceState } from "../types/briefready";
+import type {
+  AnalyzeReplyResponse,
+  AnalyzeResponse,
+  EditableWorkspaceState,
+} from "../types/briefready";
 import { hashRequestText } from "./spans";
 
 const LAST_ANALYSIS_KEY = "briefready.last_analysis.v1";
@@ -8,7 +12,9 @@ export function draftStorageKey(originalText: string): string {
   return `${DRAFT_PREFIX}${hashRequestText(originalText)}`;
 }
 
-export function toEditableState(response: AnalyzeResponse): EditableWorkspaceState {
+export function toEditableState(
+  response: AnalyzeResponse | AnalyzeReplyResponse
+): EditableWorkspaceState {
   return {
     draft_brief: {
       ...response.draft_brief,
@@ -16,21 +22,27 @@ export function toEditableState(response: AnalyzeResponse): EditableWorkspaceSta
       confirmed_features: [...response.draft_brief.confirmed_features],
     },
     checklist: response.checklist.map((item) => ({ ...item })),
-    client_questions: response.client_questions.map((q) => ({ ...q })),
+    client_questions: response.client_questions.map((q) => ({
+      ...q,
+      resolved_span: q.resolved_span ? [...q.resolved_span] as [number, number] : q.resolved_span,
+    })),
+    conflict_choices: {},
   };
 }
 
-export function loadLastAnalysis(): AnalyzeResponse | null {
+export function loadLastAnalysis(): AnalyzeResponse | AnalyzeReplyResponse | null {
   try {
     const raw = localStorage.getItem(LAST_ANALYSIS_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as AnalyzeResponse;
+    return JSON.parse(raw) as AnalyzeResponse | AnalyzeReplyResponse;
   } catch {
     return null;
   }
 }
 
-export function saveLastAnalysis(analysis: AnalyzeResponse | null): void {
+export function saveLastAnalysis(
+  analysis: AnalyzeResponse | AnalyzeReplyResponse | null
+): void {
   try {
     if (!analysis) {
       localStorage.removeItem(LAST_ANALYSIS_KEY);

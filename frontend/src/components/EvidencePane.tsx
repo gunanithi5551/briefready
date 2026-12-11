@@ -1,22 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  ChevronDown,
+  ChevronUp,
   CornerDownLeft,
+  MessageSquarePlus,
   PencilLine,
   RotateCcw,
   Sparkles,
 } from "lucide-react";
 import type {
   ActiveHighlight,
+  AnalyzeReplyResponse,
   AnalyzeResponse,
   VagueTerm,
 } from "../types/briefready";
-import { buildTextSegments, type TextSegment } from "../utils/spans";
+import {
+  buildReplySegments,
+  buildTextSegments,
+  type TextSegment,
+} from "../utils/spans";
 
 interface EvidencePaneProps {
   rawInput: string;
   onRawInputChange: (value: string) => void;
-  analysis: AnalyzeResponse | null;
+  analysis: AnalyzeResponse | AnalyzeReplyResponse | null;
   isEditing: boolean;
   isLoading: boolean;
   validationError: string | null;
@@ -25,6 +33,29 @@ interface EvidencePaneProps {
   onToggleEdit: (editing: boolean) => void;
   onResetWorkspace: () => void;
   onSelectAuditFromText: (auditId: string) => void;
+  // Message 2 / Client Reply props
+  replyInput: string;
+  onReplyInputChange: (value: string) => void;
+  isAnalyzingReply: boolean;
+  replyValidationError: string | null;
+  activeMessage: 1 | 2;
+  onActiveMessageChange: (msg: 1 | 2) => void;
+  isReplyDrawerOpen: boolean;
+  onToggleReplyDrawer: (open: boolean) => void;
+  matchingSampleReply: string | null;
+  onAnalyzeReply: (overrideText?: string) => void;
+  onLoadSampleReply: () => void;
+}
+
+function hasClientReply(
+  analysis: AnalyzeResponse | AnalyzeReplyResponse | null
+): analysis is AnalyzeReplyResponse {
+  return Boolean(
+    analysis &&
+      "client_reply" in analysis &&
+      typeof analysis.client_reply === "string" &&
+      analysis.client_reply.length > 0
+  );
 }
 
 export function EvidencePane({
@@ -39,12 +70,24 @@ export function EvidencePane({
   onToggleEdit,
   onResetWorkspace,
   onSelectAuditFromText,
+  replyInput,
+  onReplyInputChange,
+  isAnalyzingReply,
+  replyValidationError,
+  activeMessage,
+  onActiveMessageChange,
+  isReplyDrawerOpen,
+  onToggleReplyDrawer,
+  matchingSampleReply,
+  onAnalyzeReply,
+  onLoadSampleReply,
 }: EvidencePaneProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const firstMatchRef = useRef<HTMLButtonElement | null>(null);
   const [inspectedHint, setInspectedHint] = useState<string | null>(null);
 
   const showEvidenceView = Boolean(analysis) && !isEditing;
+  const replyAnalysis = hasClientReply(analysis) ? analysis : null;
 
   const segments = useMemo(() => {
     if (!analysis) return [];
@@ -55,12 +98,31 @@ export function EvidencePane({
     );
   }, [analysis]);
 
-  const isSegmentActive = (seg: TextSegment): boolean => {
+  const replySegments = useMemo(() => {
+    if (!replyAnalysis) return [];
+    return buildReplySegments(
+      replyAnalysis.client_reply,
+      replyAnalysis.audit_items,
+      replyAnalysis.evolution_diff ?? [],
+      replyAnalysis.client_questions
+    );
+  }, [replyAnalysis]);
+
+  const isSegmentActive = (seg: TextSegment, messageNum: 1 | 2): boolean => {
     if (!activeHighlight) return false;
+    const targetMsg = activeHighlight.message ?? 1;
+    if (targetMsg !== messageNum) return false;
+
     if (activeHighlight.kind === "audit") {
       return (
         seg.confirmedAuditIds.includes(activeHighlight.id) ||
-        seg.unclearAuditIds.includes(activeHighlight.id)
+        seg.unclearAuditIds.includes(activeHighlight.id) ||
+        seg.conflictAuditIds.includes(activeHighlight.id)
+      );
+    }
+    if (activeHighlight.kind === "span") {
+      return (
+        seg.start < activeHighlight.end && seg.end > activeHighlight.start
       );
     }
     return seg.vagueTerms.some(
@@ -80,15 +142,20 @@ export function EvidencePane({
       block: "center",
       inline: "nearest",
     });
-  }, [activeHighlight, showEvidenceView]);
+  }, [activeHighlight, showEvidenceView, activeMessage]);
 
   useEffect(() => {
     setInspectedHint(null);
-  }, [analysis?.original_text]);
+  }, [analysis?.original_text, replyAnalysis?.client_reply, activeMessage]);
 
   const handleFormSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     onAnalyze();
+  };
+
+  const handleReplySubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    onAnalyzeReply();
   };
 
   const handleTextareaKeyDown = (
@@ -100,6 +167,15 @@ export function EvidencePane({
     }
   };
 
+  const handleReplyTextareaKeyDown = (
+    event: React.KeyboardEvent<HTMLTextAreaElement>
+  ) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+      event.preventDefault();
+      onAnalyzeReply();
+    }
+  };
+
   const handleSegmentClick = (seg: TextSegment) => {
     if (seg.vagueTerms.length > 0) {
       const firstVague: VagueTerm = seg.vagueTerms[0];
@@ -107,7 +183,10 @@ export function EvidencePane({
         `Vague term "${firstVague.term}" [${firstVague.start}:${firstVague.end}] — ${firstVague.why_risky}`
       );
     }
-    const targetAuditId = seg.confirmedAuditIds[0] ?? seg.unclearAuditIds[0];
+    const targetAuditId =
+      seg.conflictAuditIds[0] ??
+      seg.confirmedAuditIds[0] ??
+      seg.unclearAuditIds[0];
     if (targetAuditId) {
       if (seg.vagueTerms.length === 0) {
         const audit = analysis?.audit_items.find((a) => a.id === targetAuditId);
@@ -122,6 +201,9 @@ export function EvidencePane({
   };
 
   let assignedFirstRef = false;
+  const activeSegments = activeMessage === 2 && replyAnalysis ? replySegments : segments;
+  const displayedMessageNum: 1 | 2 =
+    activeMessage === 2 && replyAnalysis ? 2 : 1;
 
   return (
     <section
@@ -131,14 +213,55 @@ export function EvidencePane({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 px-4 py-3">
         <div className="flex items-center gap-2">
           <h1 className="text-sm font-semibold tracking-tight text-zinc-100">
-            {showEvidenceView ? "Original Request · Evidence View" : "Raw Client Request"}
+            {showEvidenceView
+              ? replyAnalysis
+                ? "Client Thread · Evidence View"
+                : "Original Request · Evidence View"
+              : "Raw Client Request"}
           </h1>
           <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
-            {Array.from(showEvidenceView ? (analysis?.original_text ?? "") : rawInput).length} / 15,000
+            {Array.from(
+              showEvidenceView
+                ? displayedMessageNum === 2 && replyAnalysis
+                  ? replyAnalysis.client_reply
+                  : analysis?.original_text ?? ""
+                : rawInput
+            ).length}{" "}
+            / 15,000
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {analysis && showEvidenceView && (
+            <button
+              type="button"
+              onClick={() => onToggleReplyDrawer(!isReplyDrawerOpen)}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                isReplyDrawerOpen
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                  : "border-zinc-700/80 bg-[#16161A] text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800"
+              }`}
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              {replyAnalysis ? "Client Reply (Msg 2)" : "+ Paste Client Reply (Msg 2)"}
+              {isReplyDrawerOpen ? (
+                <ChevronUp className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+              )}
+            </button>
+          )}
+          {analysis && showEvidenceView && matchingSampleReply && !replyAnalysis && (
+            <button
+              type="button"
+              disabled={isAnalyzingReply}
+              onClick={onLoadSampleReply}
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 transition-colors hover:border-emerald-400/60 hover:bg-emerald-500/20 disabled:opacity-50"
+            >
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              {isAnalyzingReply ? "Merging…" : "Load Matching Sample Reply"}
+            </button>
+          )}
           {analysis && showEvidenceView && (
             <button
               type="button"
@@ -171,8 +294,133 @@ export function EvidencePane({
         </div>
       </div>
 
+      {/* Collapsible Client Reply (Msg 2) Drawer */}
+      {showEvidenceView && analysis && isReplyDrawerOpen && (
+        <form
+          onSubmit={handleReplySubmit}
+          className="border-b border-zinc-800/90 bg-[#0D0D10] p-3.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="client-reply-input"
+                className="text-xs font-semibold text-zinc-200"
+              >
+                Client Reply (Message 2)
+              </label>
+              <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                {Array.from(replyInput).length} / 15,000
+              </span>
+            </div>
+
+            {matchingSampleReply && (
+              <button
+                type="button"
+                disabled={isAnalyzingReply}
+                onClick={onLoadSampleReply}
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 transition-colors hover:border-emerald-400/60 hover:bg-emerald-500/20 disabled:opacity-50"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Load Matching Sample Reply
+              </button>
+            )}
+          </div>
+
+          <textarea
+            id="client-reply-input"
+            value={replyInput}
+            onChange={(e) => onReplyInputChange(e.target.value)}
+            onKeyDown={handleReplyTextareaKeyDown}
+            maxLength={15000}
+            rows={5}
+            placeholder="Paste the client's follow-up email or Slack reply answering open questions or changing scope…"
+            aria-invalid={replyValidationError ? "true" : "false"}
+            aria-describedby={replyValidationError ? "client-reply-error" : undefined}
+            className="pane-scroll mt-2 w-full resize-y rounded-lg border border-zinc-800 bg-[#09090B] p-3 text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+          />
+
+          {replyValidationError && (
+            <p
+              id="client-reply-error"
+              role="alert"
+              className="mt-2 flex items-center gap-1.5 text-xs text-rose-400"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {replyValidationError}
+            </p>
+          )}
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500">
+              <CornerDownLeft className="h-3 w-3" aria-hidden="true" />
+              <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 font-mono text-[10px] text-zinc-300">
+                Ctrl+Enter
+              </kbd>{" "}
+              to analyze &amp; merge
+            </span>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onToggleReplyDrawer(false)}
+                className="rounded-md border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isAnalyzingReply}
+                className="inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                {isAnalyzingReply ? "Merging Reply…" : "Analyze & Merge Reply"}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
       {showEvidenceView && analysis ? (
         <div className="flex flex-1 flex-col min-h-0">
+          {/* Thread Switcher when Message 2 is present */}
+          {replyAnalysis && (
+            <div
+              role="tablist"
+              aria-label="Message thread switcher"
+              className="flex items-center gap-1.5 border-b border-zinc-800/80 bg-[#0D0D10] px-4 py-2"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={displayedMessageNum === 1}
+                onClick={() => onActiveMessageChange(1)}
+                className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  displayedMessageNum === 1
+                    ? "border-zinc-600 bg-zinc-800 text-zinc-100"
+                    : "border-zinc-800 bg-transparent text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                }`}
+              >
+                Message 1 (Original)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={displayedMessageNum === 2}
+                onClick={() => onActiveMessageChange(2)}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  displayedMessageNum === 2
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
+                    : "border-zinc-800 bg-transparent text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                }`}
+              >
+                <span>Message 2 (Client Reply)</span>
+                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300 tabular-nums">
+                  Msg 2
+                </span>
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/60 bg-[#0D0D10] px-4 py-2 text-[11px] text-zinc-400">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
@@ -181,8 +429,14 @@ export function EvidencePane({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-sm bg-amber-400/80 ring-1 ring-amber-400/40" />
-                Vague / Unclear Phrase
+                Vague / Unclear
               </span>
+              {replyAnalysis && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-sm bg-rose-400/80 ring-1 ring-rose-400/40" />
+                  Conflict
+                </span>
+              )}
             </div>
             <span className="text-zinc-500">
               Click any audit card or question to locate span
@@ -194,14 +448,19 @@ export function EvidencePane({
             className="pane-scroll flex-1 overflow-y-auto px-4 py-4 lg:max-h-[calc(100dvh-230px)]"
           >
             <div className="whitespace-pre-wrap break-words font-sans text-[14.5px] leading-relaxed text-zinc-200">
-              {segments.map((seg) => {
+              {activeSegments.map((seg) => {
                 const isVague = seg.vagueTerms.length > 0;
-                const isConfirmed = seg.confirmedAuditIds.length > 0;
+                const isConflict = seg.conflictAuditIds.length > 0;
+                const isConfirmed =
+                  seg.confirmedAuditIds.length > 0 ||
+                  (seg.resolvedQuestionIds?.length ?? 0) > 0 ||
+                  ((seg.diffIds?.length ?? 0) > 0 && !isConflict);
                 const isUnclear = seg.unclearAuditIds.length > 0;
-                const isHighlighted = isVague || isConfirmed || isUnclear;
-                const active = isSegmentActive(seg);
+                const isHighlighted =
+                  isVague || isConflict || isConfirmed || isUnclear;
+                const active = isSegmentActive(seg, displayedMessageNum);
 
-                if (!isHighlighted) {
+                if (!isHighlighted && !active) {
                   return <span key={seg.key}>{seg.text}</span>;
                 }
 
@@ -212,7 +471,10 @@ export function EvidencePane({
 
                 let colorClasses =
                   "bg-emerald-500/15 text-emerald-100 underline decoration-emerald-400/75 decoration-2 underline-offset-4 hover:bg-emerald-500/25";
-                if (isVague) {
+                if (isConflict) {
+                  colorClasses =
+                    "bg-rose-500/20 text-rose-100 underline decoration-rose-400/80 decoration-2 underline-offset-4 hover:bg-rose-500/30";
+                } else if (isVague) {
                   colorClasses = isConfirmed
                     ? "bg-amber-500/20 text-amber-100 underline decoration-emerald-400/80 decoration-2 underline-offset-4 hover:bg-amber-500/30"
                     : "bg-amber-500/20 text-amber-100 underline decoration-amber-400/80 decoration-2 underline-offset-4 hover:bg-amber-500/30";
@@ -222,7 +484,9 @@ export function EvidencePane({
                 }
 
                 const pulseClass = active
-                  ? isVague || (!isConfirmed && isUnclear)
+                  ? isConflict
+                    ? "highlight-pulse-amber ring-1 ring-rose-400 bg-rose-500/35"
+                    : isVague || (!isConfirmed && isUnclear)
                     ? "highlight-pulse-amber ring-1 ring-amber-400 bg-amber-500/35"
                     : "highlight-pulse-emerald ring-1 ring-emerald-400 bg-emerald-500/30"
                   : "";
