@@ -65,7 +65,25 @@ export function loadLastAnalysis(): AnalyzeResponse | AnalyzeReplyResponse | nul
   try {
     const raw = localStorage.getItem(LAST_ANALYSIS_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as AnalyzeResponse | AnalyzeReplyResponse;
+    const parsed = JSON.parse(raw) as Partial<
+      AnalyzeResponse | AnalyzeReplyResponse
+    > | null;
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      typeof parsed.original_text !== "string" ||
+      !Array.isArray(parsed.audit_items) ||
+      !parsed.draft_brief ||
+      !Array.isArray(parsed.checklist) ||
+      !Array.isArray(parsed.client_questions) ||
+      !parsed.risk_assessment ||
+      typeof parsed.risk_assessment.overall_score !== "number"
+    ) {
+      // Clear legacy/incomplete cached sessions from older builds cleanly
+      localStorage.removeItem(LAST_ANALYSIS_KEY);
+      return null;
+    }
+    return parsed as AnalyzeResponse | AnalyzeReplyResponse;
   } catch {
     return null;
   }

@@ -69,3 +69,15 @@
     outline-offset: 1px;
   }
 }
+
+/* Native <dialog> modal scroll containment and dark backdrop */
+dialog.briefready-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.briefready-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(9, 9, 11, 0.78);
+  backdrop-filter: blur(4px);
+}

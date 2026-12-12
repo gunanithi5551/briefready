@@ -1,11 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ClipboardCheck, FileText, HelpCircle, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertCircle,
+  ClipboardCheck,
+  FileText,
+  HelpCircle,
+  ShieldCheck,
+  Upload,
+  X,
+} from "lucide-react";
 import { AuditTab } from "./components/AuditTab";
 import { BriefChecklistTab } from "./components/BriefChecklistTab";
 import { CommandBar } from "./components/CommandBar";
 import { EvidencePane } from "./components/EvidencePane";
 import { ExportActionBar } from "./components/ExportActionBar";
 import { QuestionsTab } from "./components/QuestionsTab";
+import { SignOffPreviewModal } from "./components/SignOffPreviewModal";
 import { ToastBanner, type ToastMessage } from "./components/ToastBanner";
 import { SAMPLE_REQUESTS, type SampleRequest } from "./data/samples";
 import type {
@@ -27,6 +36,15 @@ import {
   formatFullMarkdownDocument,
   triggerMarkdownDownload,
 } from "./utils/exportMarkdown";
+import {
+  buildSignOffPdfData,
+  exportSignOffPdf,
+} from "./utils/exportSignOffPdf";
+import {
+  buildSnapshot,
+  parseAndValidateSnapshot,
+  triggerSnapshotDownload,
+} from "./utils/snapshotIO";
 import {
   clearDraftEdits,
   loadDraftEdits,
@@ -66,6 +84,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<RightTabId>("audit");
   const [activeHighlight, setActiveHighlight] = useState<ActiveHighlight>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [isSignOffOpen, setIsSignOffOpen] = useState(false);
+  const [snapshotError, setSnapshotError] = useState<string | null>(null);
+  const snapshotInputRef = useRef<HTMLInputElement | null>(null);
   const replyAbortRef = useRef<AbortController | null>(null);
   const tabRefs = useRef<Record<RightTabId, HTMLButtonElement | null>>({
     audit: null,
@@ -292,12 +313,114 @@ export default function App() {
     setRawInput("");
     setReplyInput("");
     setReplyValidationError(null);
+    setSnapshotError(null);
+    setIsSignOffOpen(false);
     setIsReplyDrawerOpen(false);
     setActiveMessage(1);
     setActiveSampleId(null);
     setActiveHighlight(null);
     setValidationError(null);
     setIsEditingInput(true);
+  };
+
+  const signOffPackData = useMemo(() => {
+    if (!analysis || !editable) return null;
+    return buildSignOffPdfData({
+      analysis,
+      editable,
+      projectType,
+    });
+  }, [analysis, editable, projectType]);
+
+  const handleTriggerImportSnapshot = () => {
+    snapshotInputRef.current?.click();
+  };
+
+  const handleSnapshotFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      const rawText = await file.text();
+      const result = parseAndValidateSnapshot(rawText);
+      if (!result.ok) {
+        setSnapshotError(result.error);
+        return;
+      }
+
+      const { snapshot } = result;
+      setSnapshotError(null);
+      setValidationError(null);
+      setReplyValidationError(null);
+      setActiveSampleId(null);
+      setProjectType(snapshot.project_type);
+      saveProjectType(snapshot.project_type);
+
+      const restoredAnalysis: AnalyzeResponse | AnalyzeReplyResponse =
+        snapshot.client_reply !== null
+          ? {
+              ...snapshot.analysis_data,
+              original_text: snapshot.original_request,
+              risk_assessment: snapshot.risk_assessment,
+              client_reply: snapshot.client_reply,
+              evolution_diff: snapshot.evolution_diff,
+              evolution_summary:
+                "evolution_summary" in snapshot.analysis_data
+                  ? snapshot.analysis_data.evolution_summary
+                  : {
+                      resolved_count: 0,
+                      conflict_count: 0,
+                      answered_questions_count: 0,
+                      added_count: 0,
+                    },
+            }
+          : {
+              ...snapshot.analysis_data,
+              original_text: snapshot.original_request,
+              risk_assessment: snapshot.risk_assessment,
+            };
+
+      setAnalysis(restoredAnalysis);
+      saveLastAnalysis(restoredAnalysis);
+
+      setRawInput(snapshot.original_request);
+      setReplyInput(snapshot.client_reply ?? "");
+      setActiveMessage(snapshot.client_reply ? 2 : 1);
+      setIsReplyDrawerOpen(false);
+      setIsEditingInput(false);
+      setActiveHighlight(null);
+      setActiveTab("audit");
+
+      setEditable(snapshot.manual_edits);
+      saveDraftEdits(snapshot.original_request, snapshot.manual_edits);
+      setHasEdits(true);
+      showToast(`Restored snapshot "${file.name}"`);
+    } catch {
+      setSnapshotError(
+        "Could not read the selected file. Your current workspace was left unchanged."
+      );
+    }
+  };
+
+  const handleExportSnapshot = () => {
+    if (!analysis || !editable) return;
+    setSnapshotError(null);
+    const snapshot = buildSnapshot({
+      analysis,
+      editable,
+      projectType,
+    });
+    const filename = triggerSnapshotDownload(snapshot);
+    showToast(`Exported ${filename}`);
+  };
+
+  const handleDownloadSignOffPdf = () => {
+    if (!signOffPackData) return;
+    const filename = exportSignOffPdf(signOffPackData);
+    showToast(`Downloaded ${filename}`);
   };
 
   const persistEditable = (next: EditableWorkspaceState) => {
@@ -479,6 +602,38 @@ export default function App() {
       />
 
       <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col px-4 py-4 sm:px-6 sm:py-5">
+        <input
+          ref={snapshotInputRef}
+          type="file"
+          accept=".json,.briefready.json,application/json"
+          aria-label="Import BriefReady audit snapshot JSON file"
+          onChange={(e) => void handleSnapshotFileChange(e)}
+          className="sr-only"
+        />
+
+        {snapshotError && (
+          <div
+            role="alert"
+            className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"
+                aria-hidden="true"
+              />
+              <span>{snapshotError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSnapshotError(null)}
+              aria-label="Dismiss snapshot error"
+              className="rounded p-0.5 text-rose-300 hover:bg-rose-500/20 hover:text-rose-100"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           {/* Left Pane — Original Request & Live Evidence Highlighter */}
           <EvidencePane
@@ -595,6 +750,14 @@ export default function App() {
                     <span className="font-mono text-zinc-200">To be confirmed</span>, and
                     builds ready-to-send client questions.
                   </p>
+                  <button
+                    type="button"
+                    onClick={handleTriggerImportSnapshot}
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-[#16161A] px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                    Import Snapshot (.briefready.json)
+                  </button>
                 </div>
               ) : (
                 <>
@@ -688,11 +851,22 @@ export default function App() {
                   );
                   showToast("Downloaded briefready-draft.md");
                 }}
+                onOpenSignOffPreview={() => setIsSignOffOpen(true)}
+                onExportSnapshot={handleExportSnapshot}
+                onTriggerImportSnapshot={handleTriggerImportSnapshot}
               />
             )}
           </section>
         </div>
       </main>
+
+      <SignOffPreviewModal
+        isOpen={isSignOffOpen}
+        data={signOffPackData}
+        analysis={analysis}
+        onClose={() => setIsSignOffOpen(false)}
+        onDownloadPdf={handleDownloadSignOffPdf}
+      />
 
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
     </div>
