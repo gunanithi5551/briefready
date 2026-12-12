@@ -250,9 +250,165 @@ dialog.briefready-dialog::backdrop {
 }
 
 /* Clip horizontal overflow safely without disabling sticky/ScrollTrigger pin */
+html {
+  scroll-padding-top: 5rem;
+}
+
 html,
 body {
   overflow-x: clip;
+}
+
+/* Landing Hero multi-agent wireframe guide */
+.hero-wireframe {
+  border-style: dashed;
+  border-width: 1px;
+  pointer-events: none;
+}
+
+/* Interactive 3D Scope Trap card flip */
+.trap-3d-stage {
+  perspective: 1400px;
+}
+
+.trap-3d-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.trap-3d-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.trap-3d-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateY(0deg) translateZ(1px);
+  background-color: var(--bg-surface);
+}
+
+.trap-3d-face-back {
+  transform: rotateY(180deg) translateZ(1px);
+}
+
+@keyframes trapCardEnter {
+  from {
+    opacity: 0.45;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.trap-card-enter {
+  animation: trapCardEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Brandora-style CSS 3D orbital verification platform */
+.orbital-ring-stage {
+  perspective: 1100px;
+}
+
+.orbital-ring-tilt {
+  transform: rotateX(68deg);
+  transform-style: preserve-3d;
+}
+
+@keyframes orbitalSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.orbital-arc-spin {
+  animation: orbitalSpin 24s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trap-3d-card {
+    transition: none;
+  }
+  .trap-card-enter,
+  .orbital-arc-spin {
+    animation: none;
+  }
+}
+
+/* Fluid Editorial Typography (WCAG <= 2.5x zoom bounds) */
+.font-display-briefready {
+  font-size: clamp(3.15rem, 2rem + 5.8vw, 7.25rem);
+  line-height: 0.94;
+  letter-spacing: -0.04em;
+}
+
+.font-hero-thesis {
+  font-size: clamp(1.625rem, 1.25rem + 1.6vw, 2.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.font-section-title {
+  font-size: clamp(1.5rem, 1.15rem + 1.6vw, 2.625rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.font-watermark {
+  font-size: clamp(3.25rem, 1.5rem + 7.5vw, 7.875rem);
+  line-height: 0.88;
+  letter-spacing: -0.045em;
+}
+
+/* Hero CSS 3D Isometric Audit Stack */
+.hero-iso-stage {
+  perspective: 1100px;
+}
+
+.hero-iso-stack {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+@keyframes iso-scan-beam {
+  0%,
+  100% {
+    transform: translateY(-25%);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(155%);
+    opacity: 0.85;
+  }
+}
+
+.hero-scan-beam {
+  transform: translateY(40%);
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-scan-beam {
+    animation: iso-scan-beam 4.2s ease-in-out infinite;
+  }
+}
+
+/* Dedicated Dark Terminal Surface inside Pipeline Showcase */
+.pipeline-terminal {
+  color-scheme: dark;
+  background-color: #0b0e14;
+  color: #e6ebf4;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 /* Pure CSS 3D Brief Flip stage */
@@ -275,11 +431,13 @@ body {
   grid-area: 1 / 1;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  transform: rotateY(0deg) translateZ(1px);
+  background-color: var(--bg-surface);
   min-width: 0;
 }
 
 .briefready-3d-face-back {
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(1px);
 }
 
 @media (prefers-reduced-motion: reduce) {

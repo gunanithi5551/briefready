@@ -1,11 +1,22 @@
 import { flushSync } from "react-dom";
+import type { ProjectType } from "../types/briefready";
 
 export type AppRoute = "landing" | "workspace";
 
 export interface RouteState {
   route: AppRoute;
   isDemo: boolean;
+  projectType: ProjectType | null;
 }
+
+const VALID_PROJECT_TYPES = new Set<ProjectType>([
+  "auto",
+  "web_app",
+  "marketing_website",
+  "mobile_app",
+  "internal_tool",
+  "design_branding",
+]);
 
 export function parseRoute(
   pathname: string = typeof window !== "undefined" ? window.location.pathname : "/",
@@ -14,14 +25,21 @@ export function parseRoute(
   const normalized = pathname.replace(/\/+$/, "") || "/";
   if (normalized === "/workspace") {
     const params = new URLSearchParams(search);
+    const rawType = params.get("type");
+    const validType =
+      rawType && VALID_PROJECT_TYPES.has(rawType as ProjectType)
+        ? (rawType as ProjectType)
+        : null;
     return {
       route: "workspace",
       isDemo: params.get("demo") === "1",
+      projectType: validType,
     };
   }
   return {
     route: "landing",
     isDemo: false,
+    projectType: null,
   };
 }
 

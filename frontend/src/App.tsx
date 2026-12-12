@@ -14,10 +14,10 @@ import { BriefChecklistTab } from "./components/BriefChecklistTab";
 import { CommandBar } from "./components/CommandBar";
 import { EvidencePane } from "./components/EvidencePane";
 import { ExportActionBar } from "./components/ExportActionBar";
-import { LandingPage } from "./components/LandingPage";
 import { QuestionsTab } from "./components/QuestionsTab";
 import { SignOffPreviewModal } from "./components/SignOffPreviewModal";
 import { ToastBanner, type ToastMessage } from "./components/ToastBanner";
+import { LandingPage } from "./pages/LandingPage";
 import { SAMPLE_REQUESTS, type SampleRequest } from "./data/samples";
 import type {
   ActiveHighlight,
@@ -358,21 +358,48 @@ export default function App() {
     demoTriggeredRef.current = false;
     navigateWithTransition(
       "/",
-      () => setRouteState({ route: "landing", isDemo: false }),
+      () =>
+        setRouteState({ route: "landing", isDemo: false, projectType: null }),
       "landing-heading"
     );
   }, []);
 
-  const navigateToWorkspace = useCallback((demo = false) => {
-    if (!demo) {
-      demoTriggeredRef.current = false;
+  const navigateToWorkspace = useCallback(
+    (options?: { demo?: boolean; projectType?: ProjectType }) => {
+      const demo = Boolean(options?.demo);
+      const nextType = options?.projectType ?? null;
+      if (!demo) {
+        demoTriggeredRef.current = false;
+      }
+      if (nextType) {
+        handleProjectTypeChange(nextType);
+      }
+      const targetUrl = demo
+        ? "/workspace?demo=1"
+        : nextType
+        ? `/workspace?type=${nextType}`
+        : "/workspace";
+
+      navigateWithTransition(
+        targetUrl,
+        () =>
+          setRouteState({
+            route: "workspace",
+            isDemo: demo,
+            projectType: nextType,
+          }),
+        "workspace-main"
+      );
+    },
+    [handleProjectTypeChange]
+  );
+
+  // Sync query-param projectType when landing directly on /workspace?type=<slug>
+  useEffect(() => {
+    if (routeState.route === "workspace" && routeState.projectType) {
+      handleProjectTypeChange(routeState.projectType);
     }
-    navigateWithTransition(
-      demo ? "/workspace?demo=1" : "/workspace",
-      () => setRouteState({ route: "workspace", isDemo: demo }),
-      "workspace-main"
-    );
-  }, []);
+  }, [routeState.route, routeState.projectType, handleProjectTypeChange]);
 
   // Auto-run richest sample when entering /workspace?demo=1
   useEffect(() => {
@@ -490,7 +517,7 @@ export default function App() {
       setAnalysis(restoredAnalysis);
       saveLastAnalysis(restoredAnalysis);
       if (routeState.route !== "workspace") {
-        navigateToWorkspace(false);
+        navigateToWorkspace();
       }
 
       setRawInput(snapshot.original_request);
@@ -720,12 +747,9 @@ export default function App() {
 
       {routeState.route === "landing" ? (
         <LandingPage
-          mode={analysis?.mode ?? null}
-          processingMs={analysis?.processing_ms ?? null}
-          isLoading={isLoading || isAnalyzingReply}
-          onExploreDemo={() => navigateToWorkspace(true)}
-          onOpenWorkspace={() => navigateToWorkspace(false)}
-          onTriggerImportSnapshot={handleTriggerImportSnapshot}
+          onExploreDemo={() => navigateToWorkspace({ demo: true })}
+          onOpenWorkspace={() => navigateToWorkspace()}
+          onAuditUseCase={(slug) => navigateToWorkspace({ projectType: slug })}
         />
       ) : (
         <>
@@ -736,7 +760,7 @@ export default function App() {
             isLoading={isLoading || isAnalyzingReply}
             hasAnalysis={Boolean(analysis && editable)}
             onNavigateOverview={navigateToOverview}
-            onNavigateWorkspace={navigateToWorkspace}
+            onNavigateWorkspace={(demo) => navigateToWorkspace({ demo })}
             onTriggerImportSnapshot={handleTriggerImportSnapshot}
             onOpenSignOffPreview={() => setIsSignOffOpen(true)}
           />
