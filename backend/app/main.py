@@ -19,6 +19,7 @@ from .llm_extractor import (
     load_env_files,
 )
 from .prescan import run_prescan
+from .profiles import resolve_project_profile
 from .reply_analyzer import process_llm_reply, run_deterministic_reply_fallback
 from .schemas import (
     AnalyzeReplyRequest,
@@ -77,11 +78,12 @@ async def analyze(payload: AnalyzeRequest) -> AnalyzeResponse:
     started = time.perf_counter()
     raw_request = payload.raw_request
 
-    # Stage 1: Deterministic Pre-Scan (Zero-LLM)
+    # Stage 1: Deterministic Pre-Scan (Zero-LLM) + Project-Type Profile Resolution
     prescan = run_prescan(raw_request)
+    profile = resolve_project_profile(payload.project_type, raw_request)
 
     # Stage 2: Schema-Constrained Gemini Extraction (retry chain + strict timeout)
-    llm_result = await extract_with_gemini(raw_request, prescan)
+    llm_result = await extract_with_gemini(raw_request, prescan, profile=profile)
 
     # Stage 3: Deterministic Quote Verification OR Graceful Deterministic Fallback
     if llm_result is not None:
@@ -98,9 +100,13 @@ async def analyze(payload: AnalyzeRequest) -> AnalyzeResponse:
             draft_values=verified_draft_values,
             raw_llm_questions=llm_result.client_questions,
             llm_project_summary=llm_result.project_summary,
+            profile=profile,
+            raw_llm_contradictions=llm_result.contradictions,
         )
 
-    fb_items, fb_draft_values, fb_questions = run_deterministic_fallback(raw_request, prescan)
+    fb_items, fb_draft_values, fb_questions = run_deterministic_fallback(
+        raw_request, prescan, profile=profile
+    )
     elapsed_ms = int((time.perf_counter() - started) * 1000)
     return assemble_response(
         mode="deterministic_fallback",
@@ -110,6 +116,7 @@ async def analyze(payload: AnalyzeRequest) -> AnalyzeResponse:
         audit_items=fb_items,
         draft_values=fb_draft_values,
         fallback_questions=fb_questions,
+        profile=profile,
     )
 
 
@@ -118,12 +125,16 @@ async def analyze_reply(payload: AnalyzeReplyRequest) -> AnalyzeReplyResponse:
     """Analyze a follow-up client reply against current_analysis with strict anti-hallucination verification."""
     started = time.perf_counter()
     reply_prescan = run_prescan(payload.client_reply)
+    profile = resolve_project_profile(
+        payload.project_type, f"{payload.original_request}\n{payload.client_reply}"
+    )
 
     llm_reply_result = await extract_reply_with_gemini(
         payload.original_request,
         payload.current_analysis,
         payload.client_reply,
         reply_prescan,
+        profile=profile,
     )
 
     elapsed_ms = int((time.perf_counter() - started) * 1000)
@@ -134,6 +145,7 @@ async def analyze_reply(payload: AnalyzeReplyRequest) -> AnalyzeReplyResponse:
             current_analysis=payload.current_analysis,
             client_reply=payload.client_reply,
             llm_output=llm_reply_result,
+            profile=profile,
         )
 
     return run_deterministic_reply_fallback(
@@ -142,4 +154,5 @@ async def analyze_reply(payload: AnalyzeReplyRequest) -> AnalyzeReplyResponse:
         current_analysis=payload.current_analysis,
         client_reply=payload.client_reply,
         reply_prescan=reply_prescan,
+        profile=profile,
     )

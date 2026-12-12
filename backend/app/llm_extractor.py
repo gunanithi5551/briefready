@@ -15,6 +15,7 @@ from dotenv import dotenv_values
 from pydantic import BaseModel, ValidationError
 
 from .prescan import PreScanResult
+from .profiles import ProjectProfile, format_profile_prompt_section
 from .schemas import AnalyzeResponse, LLMExtractionOutput, LLMReplyExtractionOutput
 
 try:
@@ -66,6 +67,7 @@ CRITICAL GROUNDING RULES (NEVER VIOLATE):
   - P1: Launch/scope blockers (missing deliverables, deadlines, budget ceiling, core features, sign-off criteria)
   - P2: Clarifications (vague terms, content ownership, hosting/deployment, integrations)
   - P3: Nice-to-have polish or optional edge cases
+- CONTRADICTIONS: Populate `contradictions` only when you detect genuine scope/timeline/budget/ownership trade-offs or conflicting expectations. Copy `quote_a` and `quote_b` as EXACT VERBATIM SUBSTRINGS from the client request (or set to null if one side is an unstated gap).
 """
 
 _REPLY_SYSTEM_INSTRUCTION = """You are BriefReady's anti-hallucination requirements diff auditor.
@@ -83,6 +85,7 @@ CRITICAL GROUNDING RULES (NEVER VIOLATE):
 - If a statement in Msg 2 is subjective or ambiguous, set `status: "Unclear"` and `draft_value: null`.
 - Populate `draft_value` ONLY when `status: "Confirmed"` and directly supported by `source_quote`.
 - In `answered_questions`, map each resolved `question_id` from `current_analysis.client_questions` to the exact verbatim `source_quote` in <client_reply> that answers it.
+- CONTRADICTIONS: Populate `contradictions` for any nuanced trade-offs or conflicts between Msg 1 and Msg 2 (set `source_message_a`/`source_message_b` to 1 or 2 and copy `quote_a`/`quote_b` verbatim from the corresponding message).
 """
 
 
@@ -165,11 +168,17 @@ def _extract_interaction_text(interaction: object) -> Optional[str]:
     return combined or None
 
 
-def _build_user_prompt(raw_request: str, prescan: PreScanResult) -> str:
-    """Build Stage 2 extraction prompt anchored with Stage 1 signals."""
+def _build_user_prompt(
+    raw_request: str,
+    prescan: PreScanResult,
+    profile: Optional[ProjectProfile] = None,
+) -> str:
+    """Build Stage 2 extraction prompt anchored with Stage 1 signals and active profile blind spots."""
+    profile_block = f"{format_profile_prompt_section(profile)}\n\n" if profile is not None else ""
     return (
         "Audit the following raw client request. Copy `source_quote` verbatim from inside the "
         "<client_request> tags.\n\n"
+        f"{profile_block}"
         f"Stage 1 Deterministic Hints:\n{prescan.prompt_summary()}\n\n"
         "<client_request>\n"
         f"{raw_request}\n"
@@ -182,8 +191,9 @@ def _build_reply_user_prompt(
     current_analysis: AnalyzeResponse,
     client_reply: str,
     reply_prescan: PreScanResult,
+    profile: Optional[ProjectProfile] = None,
 ) -> str:
-    """Build Stage 2 reply-diff prompt anchored with Msg 1 analysis and Stage 1 hints."""
+    """Build Stage 2 reply-diff prompt anchored with Msg 1 analysis, profile blind spots, and Stage 1 hints."""
     compact_items = [
         {
             "id": item.id,
@@ -204,9 +214,11 @@ def _build_reply_user_prompt(
         }
         for q in current_analysis.client_questions
     ]
+    profile_block = f"{format_profile_prompt_section(profile)}\n\n" if profile is not None else ""
     return (
         "Analyze the follow-up <client_reply> against the existing analysis. "
         "Copy every `source_quote` verbatim from inside <client_reply>.\n\n"
+        f"{profile_block}"
         f"<original_request>\n{original_request}\n</original_request>\n\n"
         f"Current Audit Items:\n{json.dumps(compact_items, ensure_ascii=False)}\n\n"
         f"Current Draft Brief:\n{current_analysis.draft_brief.model_dump_json()}\n\n"
@@ -446,9 +458,10 @@ async def _run_with_model_rotation(
 async def extract_with_gemini(
     raw_request: str,
     prescan: PreScanResult,
+    profile: Optional[ProjectProfile] = None,
 ) -> Optional[LLMExtractionOutput]:
     """Run Stage 2 Gemini extraction across 3 model pools with 6s per-model timeout and 18s total budget."""
-    prompt = _build_user_prompt(raw_request, prescan)
+    prompt = _build_user_prompt(raw_request, prescan, profile=profile)
     return await _run_with_model_rotation(prompt, _call_gemini_sync)
 
 
@@ -457,6 +470,7 @@ async def extract_reply_with_gemini(
     current_analysis: AnalyzeResponse,
     client_reply: str,
     reply_prescan: PreScanResult,
+    profile: Optional[ProjectProfile] = None,
 ) -> Optional[LLMReplyExtractionOutput]:
     """Run Stage 2 Gemini reply-diff extraction across 3 model pools."""
     prompt = _build_reply_user_prompt(
@@ -464,5 +478,6 @@ async def extract_reply_with_gemini(
         current_analysis,
         client_reply,
         reply_prescan,
+        profile=profile,
     )
     return await _run_with_model_rotation(prompt, _call_gemini_reply_sync)

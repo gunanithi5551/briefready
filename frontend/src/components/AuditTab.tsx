@@ -16,8 +16,10 @@ import type {
   ConflictChoice,
   EvolutionDiffItem,
   EvolutionSummary,
+  RiskAssessment,
   VagueTerm,
 } from "../types/briefready";
+import { RiskAssessmentCard } from "./RiskAssessmentCard";
 
 const CORE_DIMENSIONS: Category[] = [
   "Deliverables",
@@ -46,6 +48,8 @@ interface AuditTabProps {
     end: number,
     variant?: "emerald" | "amber" | "rose"
   ) => void;
+  riskAssessment?: RiskAssessment | null;
+  activeProjectType?: string;
 }
 
 export function AuditTab({
@@ -59,6 +63,8 @@ export function AuditTab({
   conflictChoices = {},
   onResolveConflict,
   onJumpToSpan,
+  riskAssessment = null,
+  activeProjectType,
 }: AuditTabProps) {
   const [filter, setFilter] = useState<FilterOption>("All");
 
@@ -98,8 +104,26 @@ export function AuditTab({
       ? ["All", "Confirmed", "Conflict", "Unclear", "Missing"]
       : ["All", "Confirmed", "Unclear", "Missing"];
 
+  const resolvedLocalConflicts = auditItems.filter(
+    (item) => item.status === "Conflict" && Boolean(conflictChoices[item.id])
+  ).length;
+  const remainingEvolutionConflicts = evolutionSummary
+    ? Math.max(0, evolutionSummary.conflict_count - resolvedLocalConflicts)
+    : 0;
+
   return (
     <div className="space-y-4">
+      {/* Scope Risk Score Gauge & Contradictions */}
+      {riskAssessment && (
+        <RiskAssessmentCard
+          riskAssessment={riskAssessment}
+          activeProjectType={activeProjectType}
+          auditItems={auditItems}
+          conflictChoices={conflictChoices}
+          onJumpToSpan={onJumpToSpan}
+        />
+      )}
+
       {/* Brief Evolution Diff Summary Strip */}
       {evolutionSummary && (
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
@@ -115,12 +139,17 @@ export function AuditTab({
               <span className="text-zinc-600">·</span>
               <span
                 className={
-                  evolutionSummary.conflict_count > 0
+                  remainingEvolutionConflicts > 0
                     ? "text-rose-300"
                     : "text-zinc-400"
                 }
               >
-                {evolutionSummary.conflict_count} Conflicts
+                {remainingEvolutionConflicts} Conflicts
+                {resolvedLocalConflicts > 0 && (
+                  <span className="ml-1 text-emerald-300">
+                    ({resolvedLocalConflicts} resolved)
+                  </span>
+                )}
               </span>
               <span className="text-zinc-600">·</span>
               <span className="text-zinc-200">

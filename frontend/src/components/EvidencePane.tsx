@@ -9,10 +9,15 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
+import {
+  PROJECT_TYPE_OPTIONS,
+  getProjectTypeOption,
+} from "../data/projectTypes";
 import type {
   ActiveHighlight,
   AnalyzeReplyResponse,
   AnalyzeResponse,
+  ProjectType,
   VagueTerm,
 } from "../types/briefready";
 import {
@@ -45,6 +50,10 @@ interface EvidencePaneProps {
   matchingSampleReply: string | null;
   onAnalyzeReply: (overrideText?: string) => void;
   onLoadSampleReply: () => void;
+  // Project-Type profile selector
+  projectType: ProjectType;
+  onProjectTypeChange: (next: ProjectType) => void;
+  onReanalyzeWithProfile?: (profile: ProjectType) => void;
 }
 
 function hasClientReply(
@@ -81,6 +90,9 @@ export function EvidencePane({
   matchingSampleReply,
   onAnalyzeReply,
   onLoadSampleReply,
+  projectType,
+  onProjectTypeChange,
+  onReanalyzeWithProfile,
 }: EvidencePaneProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const firstMatchRef = useRef<HTMLButtonElement | null>(null);
@@ -293,6 +305,88 @@ export function EvidencePane({
           )}
         </div>
       </div>
+
+      {/* Project-Type Template Selector & Active Blind-Spot Hint */}
+      {(() => {
+        const selectedOption = getProjectTypeOption(projectType);
+        const detectedLabel =
+          analysis?.active_project_type &&
+          analysis.active_project_type !== "auto"
+            ? getProjectTypeOption(analysis.active_project_type as ProjectType)
+                .label
+            : null;
+        const checkedSpots = analysis?.profile_blind_spots_checked ?? [];
+        const useBackendHint =
+          showEvidenceView &&
+          checkedSpots.length > 0 &&
+          (projectType === "auto" ||
+            projectType === analysis?.active_project_type);
+        const hintText = useBackendHint
+          ? `Blind spots audited: ${checkedSpots.join(" · ")}`
+          : selectedOption.blindSpotsHint;
+        const showReanalyze =
+          showEvidenceView &&
+          Boolean(analysis) &&
+          Boolean(onReanalyzeWithProfile) &&
+          projectType !== analysis?.active_project_type &&
+          !(projectType === "auto" && analysis?.active_project_type);
+
+        return (
+          <div className="border-b border-zinc-800/80 bg-[#0D0D10] px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Project type template">
+              <span className="mr-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+                Profile
+              </span>
+              {PROJECT_TYPE_OPTIONS.map((option) => {
+                const isSelected = projectType === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    disabled={isLoading || isAnalyzingReply}
+                    onClick={() => onProjectTypeChange(option.id)}
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50 ${
+                      isSelected
+                        ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-200"
+                        : "border-zinc-800 bg-[#111113] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                    }`}
+                  >
+                    {option.label}
+                    {option.id === "auto" &&
+                      isSelected &&
+                      showEvidenceView &&
+                      detectedLabel && (
+                        <span className="ml-1 text-[10px] text-emerald-300/80">
+                          · {detectedLabel}
+                        </span>
+                      )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <p
+                className="truncate text-[11px] text-zinc-400"
+                title={hintText}
+              >
+                {hintText}
+              </p>
+              {showReanalyze && (
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => onReanalyzeWithProfile?.(projectType)}
+                  className="shrink-0 rounded border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300 transition-colors hover:border-emerald-400/60 hover:bg-emerald-500/20 disabled:opacity-50"
+                >
+                  Re-analyze
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Collapsible Client Reply (Msg 2) Drawer */}
       {showEvidenceView && analysis && isReplyDrawerOpen && (

@@ -2,11 +2,42 @@ import type {
   AnalyzeReplyResponse,
   AnalyzeResponse,
   EditableWorkspaceState,
+  ProjectType,
 } from "../types/briefready";
 import { hashRequestText } from "./spans";
 
 const LAST_ANALYSIS_KEY = "briefready.last_analysis.v1";
 const DRAFT_PREFIX = "briefready.draft.v1.";
+const PROJECT_TYPE_KEY = "briefready.project_type.v1";
+
+const VALID_PROJECT_TYPES: ReadonlySet<ProjectType> = new Set([
+  "auto",
+  "web_app",
+  "marketing_website",
+  "mobile_app",
+  "internal_tool",
+  "design_branding",
+]);
+
+export function loadProjectType(): ProjectType {
+  try {
+    const raw = localStorage.getItem(PROJECT_TYPE_KEY);
+    if (raw && VALID_PROJECT_TYPES.has(raw as ProjectType)) {
+      return raw as ProjectType;
+    }
+    return "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+export function saveProjectType(projectType: ProjectType): void {
+  try {
+    localStorage.setItem(PROJECT_TYPE_KEY, projectType);
+  } catch {
+    // Ignore storage quota / private mode failures gracefully
+  }
+}
 
 export function draftStorageKey(originalText: string): string {
   return `${DRAFT_PREFIX}${hashRequestText(originalText)}`;

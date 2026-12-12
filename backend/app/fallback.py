@@ -6,6 +6,7 @@ import re
 from typing import Optional
 
 from .prescan import PreScanResult
+from .profiles import ProjectProfile, find_missing_blind_spots
 from .schemas import AuditItem, CategoryType, ClientQuestion, QuoteSpan, TO_BE_CONFIRMED
 
 _SENTENCE_BOUNDARY_RE = re.compile(r"\r?\n+|(?<=[.!?])(?=\s|$)")
@@ -109,6 +110,7 @@ def _extract_signal_in_range(
 def run_deterministic_fallback(
     raw_request: str,
     prescan: PreScanResult,
+    profile: Optional[ProjectProfile] = None,
 ) -> tuple[list[AuditItem], list[Optional[str]], list[ClientQuestion]]:
     """Produce grounded audit items, draft values, and questions deterministically from Stage 1 + clauses."""
     clauses = _extract_clauses(raw_request)
@@ -297,7 +299,9 @@ def run_deterministic_fallback(
                 risk_note="Define measurable QA, staging approval, and handoff deliverables before kickoff.",
             )
 
-    questions = generate_fallback_questions(audit_items, prescan)
+    questions = generate_fallback_questions(
+        audit_items, prescan, profile=profile, raw_request=raw_request
+    )
     return audit_items, draft_values, questions
 
 
@@ -338,18 +342,46 @@ _CATEGORY_QUESTIONS: dict[CategoryType, tuple[str, str, str]] = {
 def generate_fallback_questions(
     audit_items: list[AuditItem],
     prescan: PreScanResult,
+    profile: Optional[ProjectProfile] = None,
+    raw_request: str = "",
 ) -> list[ClientQuestion]:
-    """Generate prioritized client questions directly tied to Missing/Unclear audit findings."""
+    """Generate prioritized client questions directly tied to Missing/Unclear audit findings and profile blind spots."""
     questions: list[ClientQuestion] = []
     by_category: dict[str, AuditItem] = {}
+    any_by_category: dict[str, AuditItem] = {}
     for item in audit_items:
+        any_by_category.setdefault(item.category, item)
         if item.status != "Confirmed" and item.category not in by_category:
             by_category[item.category] = item
 
     q_index = 1
+    seen_q_texts: set[str] = set()
+
+    if profile is not None and profile.project_type != "auto" and raw_request:
+        for bs in find_missing_blind_spots(profile, raw_request):
+            linked = by_category.get(bs.category) or any_by_category.get(bs.category)
+            q_key = bs.question.strip().lower()
+            if q_key in seen_q_texts:
+                continue
+            seen_q_texts.add(q_key)
+            questions.append(
+                ClientQuestion(
+                    id=f"q-{q_index}",
+                    priority=bs.priority,
+                    category=bs.category,
+                    question=bs.question,
+                    linked_audit_id=linked.id if linked else None,
+                )
+            )
+            q_index += 1
+
     for cat, (default_prio, question_text, _) in _CATEGORY_QUESTIONS.items():
         linked = by_category.get(cat)
         if linked is not None or cat not in {item.category for item in audit_items}:
+            q_key = question_text.strip().lower()
+            if q_key in seen_q_texts:
+                continue
+            seen_q_texts.add(q_key)
             questions.append(
                 ClientQuestion(
                     id=f"q-{q_index}",

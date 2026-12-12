@@ -18,6 +18,7 @@ import type {
   ConflictChoice,
   DraftBrief,
   EditableWorkspaceState,
+  ProjectType,
   VagueTerm,
 } from "./types/briefready";
 import {
@@ -30,8 +31,10 @@ import {
   clearDraftEdits,
   loadDraftEdits,
   loadLastAnalysis,
+  loadProjectType,
   saveDraftEdits,
   saveLastAnalysis,
+  saveProjectType,
   toEditableState,
 } from "./utils/storage";
 
@@ -57,6 +60,9 @@ export default function App() {
   const [activeMessage, setActiveMessage] = useState<1 | 2>(1);
   const [isReplyDrawerOpen, setIsReplyDrawerOpen] = useState(false);
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
+  const [projectType, setProjectType] = useState<ProjectType>(() =>
+    loadProjectType()
+  );
   const [activeTab, setActiveTab] = useState<RightTabId>("audit");
   const [activeHighlight, setActiveHighlight] = useState<ActiveHighlight>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -99,31 +105,45 @@ export default function App() {
     setToast({ id: Date.now(), text });
   }, []);
 
-  const runAnalysis = useCallback(async (textToAnalyze: string, sampleId: string | null) => {
-    if (!textToAnalyze || !textToAnalyze.trim()) {
-      setValidationError("Paste a client project request before analyzing.");
-      return;
-    }
-    if (textToAnalyze.length > 15000) {
-      setValidationError("Request must be 15,000 characters or fewer.");
-      return;
-    }
+  const handleProjectTypeChange = useCallback((next: ProjectType) => {
+    setProjectType(next);
+    saveProjectType(next);
+  }, []);
 
-    replyAbortRef.current?.abort();
-    setValidationError(null);
-    setReplyValidationError(null);
-    setReplyInput("");
-    setIsReplyDrawerOpen(false);
-    setActiveMessage(1);
-    setIsLoading(true);
-    setActiveSampleId(sampleId);
+  const runAnalysis = useCallback(
+    async (
+      textToAnalyze: string,
+      sampleId: string | null,
+      overrideProjectType?: ProjectType
+    ) => {
+      const effectiveProjectType = overrideProjectType ?? projectType;
+      if (!textToAnalyze || !textToAnalyze.trim()) {
+        setValidationError("Paste a client project request before analyzing.");
+        return;
+      }
+      if (textToAnalyze.length > 15000) {
+        setValidationError("Request must be 15,000 characters or fewer.");
+        return;
+      }
 
-    try {
-      const response = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ raw_request: textToAnalyze }),
-      });
+      replyAbortRef.current?.abort();
+      setValidationError(null);
+      setReplyValidationError(null);
+      setReplyInput("");
+      setIsReplyDrawerOpen(false);
+      setActiveMessage(1);
+      setIsLoading(true);
+      setActiveSampleId(sampleId);
+
+      try {
+        const response = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            raw_request: textToAnalyze,
+            project_type: effectiveProjectType,
+          }),
+        });
 
       if (!response.ok) {
         let message = `Analysis failed (${response.status})`;
@@ -162,7 +182,7 @@ export default function App() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [projectType]);
 
   const runReplyAnalysis = useCallback(
     async (overrideText?: string) => {
@@ -194,6 +214,7 @@ export default function App() {
             original_request: analysis.original_text,
             current_analysis: analysis,
             client_reply: textToAnalyze,
+            project_type: projectType,
           }),
         });
 
@@ -239,7 +260,7 @@ export default function App() {
         setIsAnalyzingReply(false);
       }
     },
-    [analysis, isAnalyzingReply, replyInput, showToast]
+    [analysis, isAnalyzingReply, projectType, replyInput, showToast]
   );
 
   const matchingSample = activeSampleId
@@ -489,6 +510,15 @@ export default function App() {
             matchingSampleReply={matchingSample?.sampleReply ?? null}
             onAnalyzeReply={(overrideText) => void runReplyAnalysis(overrideText)}
             onLoadSampleReply={handleLoadSampleReply}
+            projectType={projectType}
+            onProjectTypeChange={handleProjectTypeChange}
+            onReanalyzeWithProfile={(profile) =>
+              void runAnalysis(
+                analysis?.original_text ?? rawInput,
+                activeSampleId,
+                profile
+              )
+            }
           />
 
           {/* Right Pane — 3-Tab Analysis Workbench + Sticky Export Bar */}
@@ -591,6 +621,8 @@ export default function App() {
                       conflictChoices={editable.conflict_choices ?? {}}
                       onResolveConflict={handleResolveConflict}
                       onJumpToSpan={handleJumpToSpan}
+                      riskAssessment={analysis.risk_assessment ?? null}
+                      activeProjectType={analysis.active_project_type}
                     />
                   </div>
 

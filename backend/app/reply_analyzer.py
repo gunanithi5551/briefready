@@ -9,6 +9,8 @@ from typing import Literal, Optional
 from .assembler import build_checklist
 from .fallback import run_deterministic_fallback
 from .prescan import PreScanResult, run_prescan
+from .profiles import ProjectProfile, resolve_project_profile
+from .risk_engine import compute_risk_assessment
 from .schemas import (
     AnalyzeReplyResponse,
     AnalyzeResponse,
@@ -19,6 +21,7 @@ from .schemas import (
     DraftBrief,
     EvolutionDiffItem,
     EvolutionSummary,
+    LLMExtractedContradiction,
     LLMReplyExtractionOutput,
     ModeType,
     QuoteSpan,
@@ -151,6 +154,8 @@ def _assemble_reply_from_findings(
     client_reply: str,
     findings: list[_VerifiedReplyFinding],
     resolved_question_map: dict[str, tuple[str, QuoteSpan]],
+    profile: Optional[ProjectProfile] = None,
+    raw_llm_contradictions: Optional[list[LLMExtractedContradiction]] = None,
 ) -> AnalyzeReplyResponse:
     """Apply verified Msg 2 findings & resolved questions onto a copy of current_analysis."""
     audit_items = [item.model_copy(deep=True) for item in current_analysis.audit_items]
@@ -316,6 +321,23 @@ def _assemble_reply_from_findings(
         added_count=sum(1 for d in evolution_diff if d.change_type == "added"),
     )
 
+    active_profile = profile or resolve_project_profile(
+        "auto", f"{original_request}\n{client_reply}"
+    )
+    previous_score = (
+        current_analysis.risk_assessment.overall_score
+        if current_analysis.risk_assessment is not None
+        else None
+    )
+    risk_assessment = compute_risk_assessment(
+        profile=active_profile,
+        original_text=original_request,
+        audit_items=audit_items,
+        client_reply=client_reply,
+        raw_llm_contradictions=raw_llm_contradictions,
+        previous_score=previous_score,
+    )
+
     return AnalyzeReplyResponse(
         mode=mode,
         processing_ms=max(0, processing_ms),
@@ -325,6 +347,9 @@ def _assemble_reply_from_findings(
         draft_brief=brief,
         checklist=checklist,
         client_questions=questions,
+        active_project_type=active_profile.project_type,
+        profile_blind_spots_checked=active_profile.blind_spot_labels,
+        risk_assessment=risk_assessment,
         client_reply=client_reply,
         evolution_diff=evolution_diff,
         evolution_summary=summary,
@@ -338,6 +363,7 @@ def process_llm_reply(
     current_analysis: AnalyzeResponse,
     client_reply: str,
     llm_output: LLMReplyExtractionOutput,
+    profile: Optional[ProjectProfile] = None,
 ) -> AnalyzeReplyResponse:
     """Verify all Stage 2 LLM reply findings and answered questions against client_reply."""
     verified_findings: list[_VerifiedReplyFinding] = []
@@ -373,6 +399,8 @@ def process_llm_reply(
         client_reply=client_reply,
         findings=verified_findings,
         resolved_question_map=resolved_question_map,
+        profile=profile,
+        raw_llm_contradictions=llm_output.contradictions,
     )
 
 
@@ -446,10 +474,13 @@ def run_deterministic_reply_fallback(
     current_analysis: AnalyzeResponse,
     client_reply: str,
     reply_prescan: PreScanResult,
+    profile: Optional[ProjectProfile] = None,
 ) -> AnalyzeReplyResponse:
     """Deterministic fallback parity for POST /api/analyze/reply when upstream LLMs fail."""
     prescan_msg1 = run_prescan(original_request)
-    fb_items, fb_draft_values, _ = run_deterministic_fallback(client_reply, reply_prescan)
+    fb_items, fb_draft_values, _ = run_deterministic_fallback(
+        client_reply, reply_prescan, profile=profile
+    )
 
     verified_findings: list[_VerifiedReplyFinding] = []
     confirmed_by_cat: dict[str, tuple[str, QuoteSpan]] = {}
@@ -517,4 +548,5 @@ def run_deterministic_reply_fallback(
         client_reply=client_reply,
         findings=verified_findings,
         resolved_question_map=resolved_question_map,
+        profile=profile,
     )

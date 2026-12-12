@@ -28,6 +28,17 @@ ChecklistStatusType = Literal["Confirmed", "To be confirmed"]
 QuestionPriorityType = Literal["P1", "P2", "P3"]
 ModeType = Literal["llm_verified", "deterministic_fallback"]
 EvolutionChangeType = Literal["resolved", "updated", "conflict", "added"]
+ProjectType = Literal[
+    "auto",
+    "web_app",
+    "marketing_website",
+    "mobile_app",
+    "internal_tool",
+    "design_branding",
+]
+RiskLevelType = Literal["Low", "Moderate", "High", "Critical"]
+ContradictionSeverityType = Literal["high", "medium"]
+ContradictionSourceType = Literal["deterministic_rule", "llm_verified"]
 
 TO_BE_CONFIRMED = "To be confirmed"
 
@@ -48,6 +59,10 @@ class AnalyzeRequest(BaseModel):
     raw_request: str = Field(
         ...,
         description="Raw client email or chat message (1 to 15,000 characters).",
+    )
+    project_type: ProjectType = Field(
+        default="auto",
+        description="Optional project-type template for domain blind-spot auditing and risk weighting.",
     )
 
     @field_validator("raw_request")
@@ -136,6 +151,43 @@ class ClientQuestion(BaseModel):
     resolved_span: Optional[list[int]] = None
 
 
+class ScopeContradiction(BaseModel):
+    """Detected scope contradiction or risky trade-off backed by verified spans when quoted."""
+
+    id: str
+    severity: ContradictionSeverityType
+    source: ContradictionSourceType
+    title: str
+    explanation: str
+    quote_a: Optional[str] = None
+    span_a: Optional[list[int]] = None
+    source_message_a: Literal[1, 2] = 1
+    quote_b: Optional[str] = None
+    span_b: Optional[list[int]] = None
+    source_message_b: Literal[1, 2] = 1
+    recommended_resolution: str
+
+
+class RiskAssessment(BaseModel):
+    """Overall scope risk score, 6-category risk breakdown, and detected contradictions."""
+
+    overall_score: int = Field(..., ge=0, le=100)
+    previous_score: Optional[int] = Field(default=None, ge=0, le=100)
+    risk_level: RiskLevelType
+    category_scores: dict[str, int]
+    contradictions: list[ScopeContradiction] = Field(default_factory=list)
+
+
+def _default_risk_assessment() -> RiskAssessment:
+    return RiskAssessment(
+        overall_score=0,
+        previous_score=None,
+        risk_level="Low",
+        category_scores={cat: 0 for cat in CORE_CATEGORIES},
+        contradictions=[],
+    )
+
+
 class AnalyzeResponse(BaseModel):
     """Strict output contract for POST /api/analyze."""
 
@@ -147,6 +199,9 @@ class AnalyzeResponse(BaseModel):
     draft_brief: DraftBrief
     checklist: list[ChecklistItem]
     client_questions: list[ClientQuestion]
+    active_project_type: str = "auto"
+    profile_blind_spots_checked: list[str] = Field(default_factory=list)
+    risk_assessment: RiskAssessment = Field(default_factory=_default_risk_assessment)
 
 
 class AnalyzeReplyRequest(BaseModel):
@@ -162,6 +217,10 @@ class AnalyzeReplyRequest(BaseModel):
     client_reply: str = Field(
         ...,
         description="Follow-up Msg 2 client reply (1 to 15,000 characters).",
+    )
+    project_type: ProjectType = Field(
+        default="auto",
+        description="Optional project-type template for domain blind-spot auditing and risk weighting.",
     )
 
     @field_validator("original_request", "client_reply")
@@ -236,6 +295,25 @@ class LLMExtractedQuestion(BaseModel):
     question: str
 
 
+class LLMExtractedContradiction(BaseModel):
+    """Structured contradiction or unrealistic trade-off emitted by Stage 2 Gemini extraction."""
+
+    severity: ContradictionSeverityType
+    title: str
+    explanation: str
+    quote_a: Optional[str] = Field(
+        default=None,
+        description="Exact verbatim substring from raw_request (or client_reply) for the first conflicting statement.",
+    )
+    source_message_a: Literal[1, 2] = 1
+    quote_b: Optional[str] = Field(
+        default=None,
+        description="Exact verbatim substring from raw_request (or client_reply) for the second conflicting statement.",
+    )
+    source_message_b: Literal[1, 2] = 1
+    recommended_resolution: str
+
+
 class LLMExtractionOutput(BaseModel):
     """Top-level schema-constrained JSON output expected from Gemini."""
 
@@ -245,6 +323,7 @@ class LLMExtractionOutput(BaseModel):
     )
     audit_items: list[LLMExtractedAuditItem]
     client_questions: list[LLMExtractedQuestion]
+    contradictions: list[LLMExtractedContradiction] = Field(default_factory=list)
 
 
 class LLMReplyFinding(BaseModel):
@@ -291,3 +370,4 @@ class LLMReplyExtractionOutput(BaseModel):
 
     reply_findings: list[LLMReplyFinding] = Field(default_factory=list)
     answered_questions: list[LLMResolvedQuestion] = Field(default_factory=list)
+    contradictions: list[LLMExtractedContradiction] = Field(default_factory=list)

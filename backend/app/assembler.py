@@ -6,6 +6,8 @@ from typing import Optional
 
 from .fallback import _CATEGORY_QUESTIONS
 from .prescan import PreScanResult
+from .profiles import ProjectProfile, resolve_project_profile
+from .risk_engine import compute_risk_assessment
 from .schemas import (
     AnalyzeResponse,
     AuditItem,
@@ -14,6 +16,7 @@ from .schemas import (
     ChecklistItem,
     ClientQuestion,
     DraftBrief,
+    LLMExtractedContradiction,
     LLMExtractedQuestion,
     ModeType,
     QuoteSpan,
@@ -174,8 +177,11 @@ def assemble_response(
     raw_llm_questions: Optional[list[LLMExtractedQuestion]] = None,
     fallback_questions: Optional[list[ClientQuestion]] = None,
     llm_project_summary: Optional[str] = None,
+    profile: Optional[ProjectProfile] = None,
+    raw_llm_contradictions: Optional[list[LLMExtractedContradiction]] = None,
 ) -> AnalyzeResponse:
     """Assemble final strictly-locked AnalyzeResponse from verified audit items."""
+    active_profile = profile or resolve_project_profile("auto", original_text)
     complete_items, complete_values = _ensure_all_categories(audit_items, draft_values)
 
     deliverables = _confirmed_values_for("Deliverables", complete_items, complete_values)
@@ -267,6 +273,14 @@ def assemble_response(
     for i, q in enumerate(assembled_questions, start=1):
         q.id = f"q-{i}"
 
+    risk_assessment = compute_risk_assessment(
+        profile=active_profile,
+        original_text=original_text,
+        audit_items=complete_items,
+        raw_llm_contradictions=raw_llm_contradictions,
+        previous_score=None,
+    )
+
     return AnalyzeResponse(
         mode=mode,
         processing_ms=max(0, processing_ms),
@@ -276,4 +290,7 @@ def assemble_response(
         draft_brief=draft_brief,
         checklist=checklist,
         client_questions=assembled_questions,
+        active_project_type=active_profile.project_type,
+        profile_blind_spots_checked=active_profile.blind_spot_labels,
+        risk_assessment=risk_assessment,
     )

@@ -12,6 +12,16 @@ export type QuestionPriority = "P1" | "P2" | "P3";
 export type AnalysisMode = "llm_verified" | "deterministic_fallback";
 export type EvolutionChangeType = "resolved" | "updated" | "conflict" | "added";
 export type ConflictChoice = "msg1" | "msg2";
+export type ProjectType =
+  | "auto"
+  | "web_app"
+  | "marketing_website"
+  | "mobile_app"
+  | "internal_tool"
+  | "design_branding";
+export type RiskLevel = "Low" | "Moderate" | "High" | "Critical";
+export type ContradictionSeverity = "high" | "medium";
+export type ContradictionSource = "deterministic_rule" | "llm_verified";
 
 export interface VagueTerm {
   term: string;
@@ -93,6 +103,29 @@ export interface EvolutionSummary {
   added_count: number;
 }
 
+export interface ScopeContradiction {
+  id: string;
+  severity: ContradictionSeverity;
+  source: ContradictionSource;
+  title: string;
+  explanation: string;
+  quote_a: string | null;
+  span_a: [number, number] | null;
+  source_message_a: 1 | 2;
+  quote_b: string | null;
+  span_b: [number, number] | null;
+  source_message_b: 1 | 2;
+  recommended_resolution: string;
+}
+
+export interface RiskAssessment {
+  overall_score: number;
+  previous_score: number | null;
+  risk_level: RiskLevel;
+  category_scores: Record<Category, number>;
+  contradictions: ScopeContradiction[];
+}
+
 export interface AnalyzeResponse {
   mode: AnalysisMode;
   processing_ms: number;
@@ -102,6 +135,9 @@ export interface AnalyzeResponse {
   draft_brief: DraftBrief;
   checklist: ChecklistItem[];
   client_questions: ClientQuestion[];
+  active_project_type: string;
+  profile_blind_spots_checked: string[];
+  risk_assessment: RiskAssessment;
 }
 
 export interface AnalyzeReplyResponse extends AnalyzeResponse {
