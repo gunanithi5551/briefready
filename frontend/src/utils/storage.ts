@@ -9,6 +9,27 @@ import { hashRequestText } from "./spans";
 const LAST_ANALYSIS_KEY = "briefready.last_analysis.v1";
 const DRAFT_PREFIX = "briefready.draft.v1.";
 const PROJECT_TYPE_KEY = "briefready.project_type.v1";
+export const SKIP_INTRO_KEY = "briefready_skip_intro";
+
+export function loadSkipIntro(): boolean {
+  try {
+    return localStorage.getItem(SKIP_INTRO_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveSkipIntro(skip: boolean): void {
+  try {
+    if (skip) {
+      localStorage.setItem(SKIP_INTRO_KEY, "1");
+    } else {
+      localStorage.removeItem(SKIP_INTRO_KEY);
+    }
+  } catch {
+    // Ignore storage quota / private mode failures gracefully
+  }
+}
 
 const VALID_PROJECT_TYPES: ReadonlySet<ProjectType> = new Set([
   "auto",
@@ -105,9 +126,29 @@ export function saveLastAnalysis(
 
 export function loadDraftEdits(originalText: string): EditableWorkspaceState | null {
   try {
-    const raw = localStorage.getItem(draftStorageKey(originalText));
+    const key = draftStorageKey(originalText);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
-    return JSON.parse(raw) as EditableWorkspaceState;
+    const parsed = JSON.parse(raw) as Partial<EditableWorkspaceState> | null;
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      !parsed.draft_brief ||
+      typeof parsed.draft_brief !== "object" ||
+      typeof parsed.draft_brief.project_summary !== "string" ||
+      !Array.isArray(parsed.draft_brief.deliverables) ||
+      !Array.isArray(parsed.draft_brief.confirmed_features) ||
+      typeof parsed.draft_brief.constraints !== "string" ||
+      typeof parsed.draft_brief.timeline !== "string" ||
+      typeof parsed.draft_brief.responsibilities !== "string" ||
+      typeof parsed.draft_brief.definition_of_done !== "string" ||
+      !Array.isArray(parsed.checklist) ||
+      !Array.isArray(parsed.client_questions)
+    ) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    return parsed as EditableWorkspaceState;
   } catch {
     return null;
   }

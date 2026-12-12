@@ -81,3 +81,62 @@ dialog.briefready-dialog::backdrop {
   background-color: rgba(9, 9, 11, 0.78);
   backdrop-filter: blur(4px);
 }
+
+/* Clip horizontal overflow safely without disabling sticky/ScrollTrigger pin */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* Pure CSS 3D Brief Flip stage */
+.briefready-3d-stage {
+  perspective: 1200px;
+}
+
+.briefready-3d-card {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.briefready-3d-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.briefready-3d-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  min-width: 0;
+}
+
+.briefready-3d-face-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .briefready-3d-card {
+    transition: none;
+  }
+}
+
+/* Micro Agentic Build Loader compositor sweep */
+@keyframes agentic-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.agentic-loader-sweep {
+  transform: translateX(-100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agentic-loader-sweep {
+    animation: agentic-sweep 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}

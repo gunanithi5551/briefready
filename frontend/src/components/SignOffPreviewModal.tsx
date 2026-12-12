@@ -355,6 +355,7 @@ interface SignOffPreviewModalProps {
   data: SignOffPackData | null;
   analysis: AnalyzeResponse | AnalyzeReplyResponse | null;
   activeFace?: SignOffCardFace;
+  isDownloadingPdf?: boolean;
   onFaceChange?: (face: SignOffCardFace) => void;
   onClose: () => void;
   onDownloadPdf: () => void;
@@ -365,6 +366,7 @@ export function SignOffPreviewModal({
   data,
   analysis,
   activeFace: controlledFace,
+  isDownloadingPdf = false,
   onFaceChange,
   onClose,
   onDownloadPdf,
@@ -382,13 +384,16 @@ export function SignOffPreviewModal({
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (isOpen) {
+      if (!controlledFace) {
+        setInternalFace("front");
+      }
       if (!dialog.open) {
         dialog.showModal();
       }
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [isOpen]);
+  }, [isOpen, controlledFace]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -487,11 +492,24 @@ export function SignOffPreviewModal({
 
               <button
                 type="button"
+                onClick={() =>
+                  setFace(activeFace === "front" ? "back" : "front")
+                }
+                aria-label="Flip 3D Sign-Off card"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-200 transition-colors hover:border-emerald-400/60 hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Flip Card
+              </button>
+
+              <button
+                type="button"
+                disabled={isDownloadingPdf}
                 onClick={onDownloadPdf}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Download Sign-Off PDF
+                {isDownloadingPdf ? "Generating PDF…" : "Download Sign-Off PDF"}
               </button>
 
               <button
@@ -506,13 +524,40 @@ export function SignOffPreviewModal({
             </div>
           </div>
 
-          {/* Scrollable Card Body (Front / Back cleanly separated for Phase 4 3D flip) */}
+          {/* Scrollable Pure CSS 3D Card Flip Body (Front <-> Back) */}
           <div className="pane-scroll flex-1 overflow-y-auto p-4 sm:p-5">
-            {activeFace === "front" ? (
-              <SignOffFrontCard data={data} />
-            ) : (
-              <SignOffBackCard data={data} analysis={analysis} />
-            )}
+            <div className="briefready-3d-stage">
+              <div
+                data-flipped={activeFace === "back" ? "true" : "false"}
+                className={`briefready-3d-card ${
+                  activeFace === "back" ? "is-flipped" : ""
+                }`}
+              >
+                <div
+                  className={`briefready-3d-face ${
+                    activeFace !== "front" ? "pointer-events-none" : ""
+                  }`}
+                  aria-hidden={activeFace !== "front"}
+                  {...(activeFace !== "front"
+                    ? ({ inert: "" } as Record<string, string>)
+                    : {})}
+                >
+                  <SignOffFrontCard data={data} />
+                </div>
+
+                <div
+                  className={`briefready-3d-face briefready-3d-face-back ${
+                    activeFace !== "back" ? "pointer-events-none" : ""
+                  }`}
+                  aria-hidden={activeFace !== "back"}
+                  {...(activeFace !== "back"
+                    ? ({ inert: "" } as Record<string, string>)
+                    : {})}
+                >
+                  <SignOffBackCard data={data} analysis={analysis} />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

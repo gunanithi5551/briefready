@@ -1,111 +1,126 @@
 # BriefReady — Evidence-Backed Scope & Brief Workbench
 
-> **CodeAstra India 2026 — Round 2 Submission**
-> Paste a raw client email, Slack thread, or vague one-liner and immediately receive a verbatim-grounded requirement audit, live evidence highlights, an inline-editable brief locked against invented requirements, and prioritized client questions.
+**Live App:** [https://briefready-six.vercel.app](https://briefready-six.vercel.app)
+
+> Paste any raw client email, WhatsApp/Slack thread, or vague one-liner and turn it into a verbatim-grounded requirement audit, live Unicode evidence highlight view, Message 2 evolution diff, project-type risk assessment, inline-editable brief locked against invented requirements, prioritized client questions, and a Client Sign-Off Pack PDF + portable `.briefready.json` snapshot.
 
 ---
 
-## 1. The Problem & Split-Pane Evidence Workbench
+## 1. Complete Feature Set
 
-Freelancers and small product teams regularly start projects from messy client messages such as `"Build a modern website quickly"` or multi-paragraph emails full of unstated assumptions around deadlines, hosting, content ownership, and acceptance criteria. Standard LLM summarizers silently fill in those blanks—turning guesses into apparent commitments.
+### Core Workbench (Round 2)
+- **Zero-Login Instant Entry:** Opens cleanly into an Apple-inspired dark monochromatic (`#09090B` / `#111113`) UI usable in any Incognito window—zero accounts, zero external DBs, zero lock-in.
+- **Original Request & Live Evidence Highlighter:** Preserves exact original text (`Array.from` Unicode code-point slicing so emojis never skew span indices) with Emerald verified quotes, Amber vague terms, and click-to-locate bidirectional pulsing.
+- **Requirement Audit (6 Core Dimensions):** Audits `Deliverables`, `Features`, `Constraints`, `Timeline`, `Responsibilities`, and `Definition of Done` with status filters (`All`, `Confirmed`, `Unclear`, `Missing`, `Conflict`), clickable Vague Terms strip, and risk notes.
+- **Strict `"To be confirmed"` Lock:** Only verbatim-grounded `Confirmed` claims enter the Draft Brief; everything missing or unverified stays locked transparently to `"To be confirmed"`.
+- **Editable Brief, Checklist & Prioritized Questions:** Inline-editable fields and deliverable checklist persisted safely in `localStorage`, plus editable `P1` / `P2` / `P3` client discovery questions and Markdown export/copy actions.
 
-**BriefReady** takes the opposite stance: **never invent missing scope.**
+### Functional Expansion (Round 3 — Improvements 1, 2 & 3)
+1. **Client-Reply Re-Ingestion & Diff-Based Brief Evolution (`POST /api/analyze/reply`):**
+   - Paste or load a matching sample **Message 2** reply; only facts verbatim-verified inside `client_reply` upgrade `"To be confirmed"` items (`source_message: 2`).
+   - Direct contradictions against Message 1 facts (budget, deadline, deliverables, page counts) preserve **both** verbatim quotes as `Conflict` cards with `Keep Msg 1` / `Use Msg 2` controls instead of silently overwriting history.
+   - Answered `client_questions` automatically check off with `Answered in Msg 2` quote links.
+2. **Scope Contradiction & Risk-Scoring Engine with Project-Type Templates:**
+   - 6 selectable project profiles (`Auto`, `Web App`, `Marketing Site`, `Mobile App`, `Internal Tool`, `Design / Brand`) inject domain blind-spot checklists into both LLM extraction and deterministic fallback.
+   - Hybrid deterministic rule engine + Gemini verifier scores overall risk (`0–100`: `Low` / `Moderate` / `High` / `Critical`) across all 6 categories, flags cross-clause contradictions with clickable `span_a` / `span_b` quote chips, and calculates pre/post-reply risk deltas (`Risk: 78 -> 42`).
+3. **Client Sign-Off Pack PDF & Portable `.briefready.json` Audit Snapshots:**
+   - Generates a client-side multi-page A4 Statement of Work Sign-Off PDF (`briefready-signoff-<slug>.pdf` via `jspdf`) with 5 sections (Confirmed Scope with `Msg 1`/`Msg 2` tags, To-Be-Confirmed & Contradictions Callout, Deliverables Checklist, Open Questions grouped `P1`/`P2`/`P3`, and Client Approval & Sign-Off Block).
+   - Exports & imports schema-validated `.briefready.json` (`schema_version: "1.0"`) audit snapshots capturing Message 1, Message 2, risk scores, diffs, and manual edits—preserving active workspace state on malformed files.
 
-- **Zero-Login Instant Entry:** Opens directly into a dark monochromatic (`#09090B` / `#111113`) split-pane workbench usable in any Incognito window—no accounts, no database, no marketing clutter.
-- **Left Pane (Original Request & Live Evidence Highlighter):** Preserves the exact client text with inline highlights for verified quotes (Emerald) and vague/ambiguous terms (Amber). Clicking any finding or question on the right scrolls smoothly to and pulses the exact character span on the left.
-- **Right Pane (3-Tab Action Workbench):**
-  1. **Requirement Audit:** 6-dimension Scope Clarity Meter (`Deliverables`, `Features`, `Constraints`, `Timeline`, `Responsibilities`, `Definition of Done`), status filters (`All`, `Confirmed`, `Unclear`, `Missing`), verified quote chips with `[start:end]` character spans, risk notes, and a clickable Vague Terms strip.
-  2. **Editable Brief & Checklist:** Inline-editable draft brief where unconfirmed fields stay visibly locked to `"To be confirmed"`, paired with an interactive deliverables checklist persisted in `localStorage`.
-  3. **Client Questions:** Editable, reorderable `P1` (Blocker) / `P2` (Clarify) / `P3` (Optional) questions linked back to source evidence.
-- **Sticky Export Bar:** One-click `Copy Draft Brief` (Markdown), `Copy Client Questions` (ready-to-send client message), and `Download .md` (`briefready-draft.md`).
+### Editorial Motion & Hardening (Phase 4)
+- **Centered Glassmorphic Header & Quick Jump:** Fixed `backdrop-blur-md` navbar with live engine status pill, centered `BriefReady` wordmark, hairline showcase scroll progress bar, and instant `Open Workbench ->` / `^ Overview` toggle (`briefready_skip_intro` persistence on returning sessions).
+- **3-Beat GSAP `ScrollTrigger` Showcase:** Lightweight GPU-composited scroll walkthrough (`gsap` + `@gsap/react`, zero WebGL/Three.js/Lenis) showing Beat 1 cursor scans (`@Pre-Scanner`, `@Quote-Verifier`, `@Risk-Auditor`), Beat 2 Message 2 diff + risk alert, and Beat 3 `clip-path: inset(...)` reveal cleanly handing off to native workbench scrolling (with `prefers-reduced-motion: reduce` support).
+- **Micro Agentic Build Loader & Pure CSS 3D Brief Flip:** In-flight 3-stage pipeline progress indicator plus pure CSS `perspective: 1200px` / `rotateY(180deg)` flip inside the Sign-Off Preview modal between Front (`Client Sign-Off Summary`) and Back (`Internal Risk & Contradiction Breakdown`).
+- **Stress-Test Hardening:** Friendly inline validation on blank and `>15,000`-code-point inputs (Message 1 & Message 2), synchronous double-click locks, `AbortController` cancellation on Reset/re-analyze, and schema-checked `localStorage` hydration recovery.
 
 ---
 
-## 2. 3-Stage Anti-Hallucination Architecture
+## 2. System & Anti-Hallucination Architecture
 
 ```mermaid
 flowchart LR
-    Req["POST /api/analyze<br/>(1..15,000 chars)"] --> S1["Stage 1: Deterministic Pre-Scan<br/>(Vague terms + Regex signals)"]
-    S1 --> Gate{"GEMINI_API_KEY configured<br/>& responds within 12s?"}
-    Gate -->|"Yes"| S2["Stage 2: Gemini Interactions API<br/>(gemini-3.5-flash-lite -> 3.8-flash · JSON)"]
-    Gate -->|"No / Timeout / Error"| S3B["Stage 3B: Deterministic Fallback<br/>(Clause + Signal Extractor)"]
-    S2 --> S3A["Stage 3A: Substring Grounding Verifier<br/>(Exact & normalized span mapping)"]
-    S3A -->|"Ungrounded quotes downgraded<br/>Confirmed -> Unclear"| S3C["Stage 3C: Strict 'To be confirmed' Lock<br/>& Response Assembler"]
+    UI["Frontend Workbench<br/>(GSAP Showcase + Split-Pane UI + PDF/JSON Export)"] -->|"POST /api/analyze<br/>POST /api/analyze/reply"| S1["Stage 1: Deterministic Pre-Scan<br/>(Vague terms + Signals + Project Profile)"]
+    S1 --> Gate{"GEMINI_API_KEY valid &<br/>model pool responds?"}
+    Gate -->|"3-Model Pool Rotation (6s each / 18s cap, store=False)<br/>3.5-flash-lite -> 3.8-flash -> 2.5-flash-lite"| S2["Stage 2: Schema-Constrained<br/>Gemini Interactions API JSON"]
+    Gate -->|"Missing Key / Timeout / 429 / 503"| S3B["Stage 3B: Deterministic Fallback<br/>(Rule + Contradiction + Profile Extractor)"]
+    S2 --> S3A["Stage 3A: Substring Grounding Verifier<br/>(Exact & normalized span mapping in Msg 1 / Msg 2)"]
+    S3A -->|"Ungrounded quotes downgraded<br/>Confirmed -> Unclear"| S3C["Stage 3C: Strict 'To be confirmed' Lock,<br/>Msg 2 Diff Engine & Hybrid Risk Scorer"]
     S3B --> S3C
     S3C --> Res["HTTP 200 JSON<br/>(mode: llm_verified | deterministic_fallback)"]
+    Res -->|"Client-side only (zero backend PDF deps)"| Export["Sign-Off PDF (jsPDF) &<br/>.briefready.json Snapshot I/O"]
 ```
-
-### Key Technical Decisions
-
-1. **Stage 1 — Deterministic Pre-Scan (`backend/app/prescan.py`):**
-   Word-boundary scanner flags 17 subjective risk words (`modern`, `simple`, `clean`, `ASAP`, `quickly`, `fast`, `soon`, `user-friendly`, `standard`, `cheap`, `nice`, `good`, `best`, `professional`, `polished`, `seamless`, plus context-aware `responsive` only when devices/breakpoints are absent) with exact `[start, end]` indices before any LLM call runs.
-2. **Stage 2 — Schema-Constrained Gemini Extraction (`backend/app/llm_extractor.py`):**
-   Uses the official `google-genai` (>= 3.2.0) **Interactions API** (`client.interactions.create`) with `GEMINI_API_KEY` (or `LLM_API_KEY`, loaded from root `.env` and `backend/.env`), `GEMINI_MODEL` defaulting to `gemini-3.5-flash-lite` (retrying `gemini-3.8-flash` on HTTP 404/429/503), JSON Schema `response_format`, `store=False`, and a strict 12-second total timeout.
-3. **Stage 3A — Substring Grounding Verifier (`backend/app/verifier.py`):**
-   Verifies every non-null `source_quote` against unmodified `original_text` (exact lookup first, then whitespace/punctuation/case-tolerant token regex mapped back to exact original `[start, end]` indices). Any fabricated or paraphrased quote is marked `quote_verified: false`, stripped of `Confirmed` status (downgraded to `Unclear`), and blocked from `draft_brief`.
-4. **Stage 3B & 3C — Failover & Strict Lock (`backend/app/fallback.py`, `backend/app/assembler.py`):**
-   - `POST /api/analyze` **never** throws HTTP 500 on missing/invalid API keys, rate limits, or timeouts; it seamlessly switches to `"mode": "deterministic_fallback"` (HTTP 200).
-   - `draft_brief.project_summary` and scalar fields (`constraints`, `timeline`, `responsibilities`, `definition_of_done`) are synthesized strictly from verified `Confirmed` items and locked to `"To be confirmed"` whenever evidence is absent or unverified.
 
 ---
 
-## 3. Running Locally
+## 3. Clone-and-Run Local Setup
 
 ### Prerequisites
-- Python 3.12+
-- Node.js 20+ & npm
+- Python **3.12+**
+- Node.js **20+** and `npm`
 
-### Backend (FastAPI)
+### 1. Clone Repository & Configure Environment (Optional LLM Key)
+```bash
+git clone <your-repo-url> BriefReady
+cd BriefReady
+cp .env.example .env
+```
+Edit `.env` to set `GEMINI_API_KEY=<your-google-gemini-api-key>` (optional `GEMINI_MODEL=gemini-3.5-flash-lite`).
+Without `GEMINI_API_KEY`, BriefReady automatically runs cleanly in `deterministic_fallback` mode (HTTP 200) using Stage 1 pre-scan, deterministic rules, and Stage 3 verification.
+
+### 2. Start the Backend API (FastAPI + Uvicorn)
 ```bash
 cd backend
 python -m venv .venv
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+# Linux / macOS:
+# source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+cd ..
+python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
 ```
-Optional: copy `.env.example` to `.env` in the repo root and set `GEMINI_API_KEY`. Without a key, BriefReady runs cleanly in `deterministic_fallback` mode.
+Health check: `GET http://127.0.0.1:8000/api/health`
 
-### Frontend (Vite + React 18)
+### 3. Start the Frontend Dev Server (Vite + React 18)
+Open a second terminal:
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Open `http://127.0.0.1:5173`. Vite proxies `/api/*` directly to `http://127.0.0.1:8000`.
+Open **`http://127.0.0.1:5173`** (Vite automatically proxies `/api/*` to `http://127.0.0.1:8000`).
 
-### Automated Tests & Checks
+### 4. Automated Test & Build Commands
 ```bash
-# Backend pytest verification suite
+# Backend unit & integration tests (29 pytest cases)
 backend/.venv/Scripts/python.exe -m pytest backend/tests -v
 
-# Frontend TypeScript check & production build
-cd frontend && npm run build && npx tsc --noEmit
+# Frontend snapshot & PDF exporter tests (Node built-in runner)
+node --test frontend/tests/snapshotAndPdf.test.mjs
+
+# TypeScript check + Vite production bundle
+cd frontend && npx tsc --noEmit && npm run build
 ```
 
 ---
 
 ## 4. Production Deployment (Vercel or Docker + Caddy 2.11)
 
-### Option A: Deploy on Vercel (Single Project via Vercel Services)
+### Option A: Single-Project Vercel Services Deployment
+BriefReady includes [vercel.json](vercel.json), [backend/.python-version](backend/.python-version) (`3.12`), and [.vercelignore](.vercelignore):
+1. Import the repository into Vercel with **Root Directory** set to `.` so `vercel.json` builds both `frontend/` (`vite`) and `backend/` (`fastapi`, entrypoint `app.main:app`).
+2. Add Environment Variables in Vercel Project Settings:
+   - `GEMINI_API_KEY` *(optional — falls back cleanly to `deterministic_fallback` if unset)*
+   - `GEMINI_MODEL` *(optional — defaults to `gemini-3.5-flash-lite`)*
+3. `/api/(.*)` routes directly to the Python serverless backend and `/(.*)` serves the Vite SPA (`https://briefready-six.vercel.app`).
 
-BriefReady includes [vercel.json](vercel.json), [backend/.python-version](backend/.python-version) (`3.12`), and [.vercelignore](.vercelignore) to deploy both the React/Vite frontend (`frontend/`) and FastAPI backend (`backend/app/main.py`) together in a single Vercel project:
-
-1. Import this repository in Vercel (keep the project **Root Directory** at the repo root `.` so [vercel.json](vercel.json) orchestrates both services).
-2. In **Project Settings -> Environment Variables**, add:
-   - `GEMINI_API_KEY`: Your Google Gemini API key (if omitted, BriefReady still boots cleanly in `deterministic_fallback` mode).
-   - `GEMINI_MODEL` *(optional)*: Defaults to `gemini-3.5-flash-lite` (with automatic retry on `gemini-3.8-flash` for HTTP 404/429/503).
-3. Deploy — `/api/*` routes directly to the FastAPI backend (`app.main:app`) and all other paths serve the Vite SPA.
-
-### Option B: VPS Server Deployment (Docker + Caddy 2.11)
-
-BriefReady also ships with a production server bundle (`backend/Dockerfile`, `compose.yaml`, `Caddyfile`, `deploy.sh`):
-- `backend` runs as a non-root user on internal port `8000` only (not exposed directly to the public internet).
-- `caddy:2.11` terminates TLS (`{$DOMAIN:localhost}`), enables `zstd` and `gzip` compression, serves the static `./frontend/dist` SPA with `try_files {path} /index.html`, and reverse-proxies `/api/*` to `backend:8000`.
-
+### Option B: VPS Server Deployment (Docker Compose + Caddy 2.11)
+BriefReady retains an independent VPS bundle ([backend/Dockerfile](backend/Dockerfile), [compose.yaml](compose.yaml), [Caddyfile](Caddyfile), [deploy.sh](deploy.sh)):
+- Non-root `python:3.12-slim` backend runs on internal port `8000` only.
+- `caddy:2.11` terminates automatic HTTPS for `{$DOMAIN:localhost}`, compresses with `zstd`/`gzip`, serves `./frontend/dist`, and proxies `/api/*` to `backend:8000`.
 ```bash
 cp .env.example .env
-# Edit .env to set GEMINI_API_KEY and DOMAIN (e.g. briefready.example.com)
+# Edit .env with GEMINI_API_KEY and DOMAIN
 chmod +x deploy.sh
 ./deploy.sh
 ```
@@ -116,18 +131,14 @@ chmod +x deploy.sh
 
 - **Open-Source Libraries & Frameworks:**
   - Backend: `fastapi`, `uvicorn`, `pydantic` (v2), `google-genai` (>= 3.2.0), `python-dotenv`, `pytest`, `httpx`.
-  - Frontend: `react` (v18), `react-dom`, `typescript`, `vite`, `tailwindcss`, `lucide-react`.
+  - Frontend: `react` (v18), `react-dom`, `typescript`, `vite`, `tailwindcss`, `lucide-react`, `jspdf`, `gsap`, `@gsap/react`.
   - Infrastructure: `python:3.12-slim`, `caddy:2.11`.
-- **AI Model & SDK Usage:** Runtime extraction uses Google's official `google-genai` SDK (`client.interactions.create`, default `gemini-3.5-flash-lite` with `gemini-3.8-flash` fallback) strictly bounded by a Pydantic JSON schema and deterministic substring verification.
-- **Development AI Assistance Disclosure:** Built with assistance from **Google Antigravity** (powered by Gemini models) for planning, code generation, test scaffolding, and end-to-end verification under human review and explicit engineering invariants.
+- **Runtime AI Model & API Usage:** Structured extraction and contradiction analysis run through Google's official `google-genai` SDK (`client.interactions.create` with `store=False`, `HttpRetryOptions(attempts=1)`, and fast 3-pool rotation `gemini-3.5-flash-lite` -> `gemini-3.8-flash` -> `gemini-2.5-flash-lite` under a 6s/model timeout and 18s total budget), strictly bounded by JSON Schema and verified deterministically against verbatim substrings before anything enters `draft_brief`.
+- **Development AI Assistance Disclosure:** Built with assistance from **Google Antigravity** (Gemini models) for architectural planning, code generation, automated test scaffolding, and Chrome DevTools browser verification under human review and strict anti-hallucination engineering invariants.
 
 ---
 
-## 6. Three Major Functional Round 3 Improvements
-
-1. **Client-Reply Re-Ingestion & Diff-Based Brief Evolution:**
-   Paste a client's follow-up email answering `P1`/`P2` questions, automatically match answers to open `audit_items`, promote resolved `"To be confirmed"` fields to verified `Confirmed` requirements with dual-source citations, and render a scope-evolution diff (`v1 -> v2`) highlighting newly added vs. changed scope.
-2. **Scope Contradiction & Risk-Scoring Engine with Project-Type Templates:**
-   Detect internal contradictions across multi-message threads (e.g., `"simple 3-day static site"` combined with `"custom multi-tenant role-based billing"`), compute a weighted commercial risk score, and offer freelancer-selectable presets (SaaS MVP, Marketing Site, E-Commerce, Mobile App) that tighten category gap rules.
-3. **Client Sign-Off Pack PDF & Portable JSON Audit Snapshots:**
-   Generate a clean, printable client sign-off Statement of Work (SoW) summary PDF alongside a verifiable `.briefready.json` snapshot containing exact character offsets, verification hashes, and revision history for zero-account team handoff and dispute protection.
+## 6. Product Roadmap
+- **Workspace Persistence Adapters (Optional Sync):** Export/sync approved BriefReady packs directly to Notion, Linear, or Google Docs via opt-in OAuth connectors while preserving zero-auth Incognito mode as the default.
+- **Multi-Round Thread Timeline (`Msg 1..N`):** Generalize Message 2 diff evolution into N-turn client email/Slack thread tracking with automatic Change-Order PDF deltas when scope expands post-kickoff.
+- **Custom Freelancer Profile Rules:** Let agencies save custom blind-spot checklists, minimum viable budget heuristics, and house payment/revision terms inside `.briefready.json` studio templates.

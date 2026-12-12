@@ -217,6 +217,16 @@ export function EvidencePane({
   const displayedMessageNum: 1 | 2 =
     activeMessage === 2 && replyAnalysis ? 2 : 1;
 
+  const rawCharCount = Array.from(rawInput).length;
+  const replyCharCount = Array.from(replyInput).length;
+  const displayedCharCount = showEvidenceView
+    ? Array.from(
+        displayedMessageNum === 2 && replyAnalysis
+          ? replyAnalysis.client_reply
+          : analysis?.original_text ?? ""
+      ).length
+    : rawCharCount;
+
   return (
     <section
       aria-label="Original request and evidence highlighter"
@@ -231,15 +241,14 @@ export function EvidencePane({
                 : "Original Request · Evidence View"
               : "Raw Client Request"}
           </h1>
-          <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
-            {Array.from(
-              showEvidenceView
-                ? displayedMessageNum === 2 && replyAnalysis
-                  ? replyAnalysis.client_reply
-                  : analysis?.original_text ?? ""
-                : rawInput
-            ).length}{" "}
-            / 15,000
+          <span
+            className={`font-mono text-[11px] tabular-nums ${
+              !showEvidenceView && displayedCharCount > 15000
+                ? "font-semibold text-rose-400"
+                : "text-zinc-500"
+            }`}
+          >
+            {displayedCharCount.toLocaleString()} / 15,000
           </span>
         </div>
 
@@ -293,7 +302,7 @@ export function EvidencePane({
               Back to Evidence
             </button>
           )}
-          {(rawInput.length > 0 || analysis) && (
+          {(rawInput.length > 0 || analysis || isLoading || isAnalyzingReply) && (
             <button
               type="button"
               onClick={onResetWorkspace}
@@ -402,8 +411,14 @@ export function EvidencePane({
               >
                 Client Reply (Message 2)
               </label>
-              <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
-                {Array.from(replyInput).length} / 15,000
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  replyCharCount > 15000
+                    ? "font-semibold text-rose-400"
+                    : "text-zinc-500"
+                }`}
+              >
+                {replyCharCount.toLocaleString()} / 15,000
               </span>
             </div>
 
@@ -425,10 +440,9 @@ export function EvidencePane({
             value={replyInput}
             onChange={(e) => onReplyInputChange(e.target.value)}
             onKeyDown={handleReplyTextareaKeyDown}
-            maxLength={15000}
             rows={5}
             placeholder="Paste the client's follow-up email or Slack reply answering open questions or changing scope…"
-            aria-invalid={replyValidationError ? "true" : "false"}
+            aria-invalid={replyValidationError || replyCharCount > 15000 ? "true" : "false"}
             aria-describedby={replyValidationError ? "client-reply-error" : undefined}
             className="pane-scroll mt-2 w-full resize-y rounded-lg border border-zinc-800 bg-[#09090B] p-3 text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
           />
@@ -618,10 +632,9 @@ export function EvidencePane({
               value={rawInput}
               onChange={(e) => onRawInputChange(e.target.value)}
               onKeyDown={handleTextareaKeyDown}
-              maxLength={15000}
               rows={14}
               placeholder="Paste a raw client email, Slack thread, or quick one-liner here (or pick a Sample above)…"
-              aria-invalid={validationError ? "true" : "false"}
+              aria-invalid={validationError || rawCharCount > 15000 ? "true" : "false"}
               aria-describedby={validationError ? "raw-request-error" : undefined}
               className="pane-scroll h-full min-h-[280px] w-full resize-y rounded-lg border border-zinc-800 bg-[#09090B] p-3.5 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none lg:min-h-[calc(100dvh-310px)]"
             />

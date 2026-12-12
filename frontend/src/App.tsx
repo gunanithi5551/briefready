@@ -8,12 +8,14 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { AgenticBuildLoader } from "./components/AgenticBuildLoader";
 import { AuditTab } from "./components/AuditTab";
 import { BriefChecklistTab } from "./components/BriefChecklistTab";
 import { CommandBar } from "./components/CommandBar";
 import { EvidencePane } from "./components/EvidencePane";
 import { ExportActionBar } from "./components/ExportActionBar";
 import { QuestionsTab } from "./components/QuestionsTab";
+import { ScrollShowcase } from "./components/ScrollShowcase";
 import { SignOffPreviewModal } from "./components/SignOffPreviewModal";
 import { ToastBanner, type ToastMessage } from "./components/ToastBanner";
 import { SAMPLE_REQUESTS, type SampleRequest } from "./data/samples";
@@ -50,9 +52,11 @@ import {
   loadDraftEdits,
   loadLastAnalysis,
   loadProjectType,
+  loadSkipIntro,
   saveDraftEdits,
   saveLastAnalysis,
   saveProjectType,
+  saveSkipIntro,
   toEditableState,
 } from "./utils/storage";
 
@@ -85,9 +89,17 @@ export default function App() {
   const [activeHighlight, setActiveHighlight] = useState<ActiveHighlight>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [isSignOffOpen, setIsSignOffOpen] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
+  const [inWorkbench, setInWorkbench] = useState(() => loadSkipIntro());
+  const workbenchRef = useRef<HTMLElement | null>(null);
   const snapshotInputRef = useRef<HTMLInputElement | null>(null);
+  const analyzeAbortRef = useRef<AbortController | null>(null);
   const replyAbortRef = useRef<AbortController | null>(null);
+  const analyzeLockRef = useRef(false);
+  const replyLockRef = useRef(false);
+  const pdfLockRef = useRef(false);
+  const resetLockRef = useRef(false);
   const tabRefs = useRef<Record<RightTabId, HTMLButtonElement | null>>({
     audit: null,
     brief: null,
@@ -96,31 +108,90 @@ export default function App() {
 
   useEffect(() => {
     return () => {
+      analyzeAbortRef.current?.abort();
       replyAbortRef.current?.abort();
     };
   }, []);
 
-  // Restore last session and any persisted local edits on load
+  const scrollToElementTop = useCallback((el: HTMLElement | null, smooth = true) => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const behavior: ScrollBehavior = smooth && !prefersReducedMotion ? "smooth" : "auto";
+    if (!el) {
+      window.scrollTo({ top: 0, behavior });
+      return;
+    }
+    const targetTop = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 62);
+    window.scrollTo({ top: targetTop, behavior });
+  }, []);
+
+  const handleJumpToWorkbench = useCallback(() => {
+    saveSkipIntro(true);
+    scrollToElementTop(workbenchRef.current, true);
+  }, [scrollToElementTop]);
+
+  const handleJumpToOverview = useCallback(() => {
+    scrollToElementTop(null, true);
+  }, [scrollToElementTop]);
+
+  // Track whether viewport has reached the Split-Pane Workbench
+  useEffect(() => {
+    const wb = workbenchRef.current;
+    if (!wb || typeof window === "undefined") return;
+
+    const updatePosition = () => {
+      const top = wb.getBoundingClientRect().top;
+      setInWorkbench(top <= 140);
+    };
+
+    updatePosition();
+    const observer = new IntersectionObserver(
+      () => {
+        updatePosition();
+      },
+      { threshold: [0, 0.1, 0.25], rootMargin: "-70px 0px 0px 0px" }
+    );
+    observer.observe(wb);
+    window.addEventListener("scroll", updatePosition, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", updatePosition);
+    };
+  }, []);
+
+  // Restore last session and skip intro if returning mid-session
   useEffect(() => {
     const savedAnalysis = loadLastAnalysis();
-    if (!savedAnalysis) return;
-    setAnalysis(savedAnalysis);
-    setRawInput(savedAnalysis.original_text);
-    setIsEditingInput(false);
-    if ("client_reply" in savedAnalysis && savedAnalysis.client_reply) {
-      setReplyInput(savedAnalysis.client_reply);
-      setActiveMessage(2);
+    const shouldSkipIntro = loadSkipIntro() || Boolean(savedAnalysis);
+
+    if (savedAnalysis) {
+      saveSkipIntro(true);
+      setAnalysis(savedAnalysis);
+      setRawInput(savedAnalysis.original_text);
+      setIsEditingInput(false);
+      if ("client_reply" in savedAnalysis && savedAnalysis.client_reply) {
+        setReplyInput(savedAnalysis.client_reply);
+        setActiveMessage(2);
+      }
+
+      const savedEdits = loadDraftEdits(savedAnalysis.original_text);
+      if (savedEdits) {
+        setEditable(savedEdits);
+        setHasEdits(true);
+      } else {
+        setEditable(toEditableState(savedAnalysis));
+        setHasEdits(false);
+      }
     }
 
-    const savedEdits = loadDraftEdits(savedAnalysis.original_text);
-    if (savedEdits) {
-      setEditable(savedEdits);
-      setHasEdits(true);
-    } else {
-      setEditable(toEditableState(savedAnalysis));
-      setHasEdits(false);
+    if (shouldSkipIntro) {
+      window.requestAnimationFrame(() => {
+        scrollToElementTop(workbenchRef.current, false);
+        setInWorkbench(true);
+      });
     }
-  }, []);
+  }, [scrollToElementTop]);
 
   const showToast = useCallback((text: string) => {
     setToast({ id: Date.now(), text });
@@ -137,17 +208,27 @@ export default function App() {
       sampleId: string | null,
       overrideProjectType?: ProjectType
     ) => {
+      if (analyzeLockRef.current) return;
       const effectiveProjectType = overrideProjectType ?? projectType;
       if (!textToAnalyze || !textToAnalyze.trim()) {
         setValidationError("Paste a client project request before analyzing.");
         return;
       }
-      if (textToAnalyze.length > 15000) {
-        setValidationError("Request must be 15,000 characters or fewer.");
+      const charCount = Array.from(textToAnalyze).length;
+      if (charCount > 15000) {
+        setValidationError(
+          `Request must be 15,000 characters or fewer (currently ${charCount.toLocaleString()}).`
+        );
         return;
       }
 
+      analyzeLockRef.current = true;
+      analyzeAbortRef.current?.abort();
       replyAbortRef.current?.abort();
+      const controller = new AbortController();
+      analyzeAbortRef.current = controller;
+
+      saveSkipIntro(true);
       setValidationError(null);
       setReplyValidationError(null);
       setReplyInput("");
@@ -160,65 +241,78 @@ export default function App() {
         const response = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             raw_request: textToAnalyze,
             project_type: effectiveProjectType,
           }),
         });
 
-      if (!response.ok) {
-        let message = `Analysis failed (${response.status})`;
-        try {
-          const errJson = await response.json();
-          if (typeof errJson?.detail === "string") {
-            message = errJson.detail;
-          } else if (Array.isArray(errJson?.detail) && errJson.detail[0]?.msg) {
-            message = errJson.detail[0].msg;
+        if (!response.ok) {
+          let message = `Analysis failed (${response.status})`;
+          try {
+            const errJson = await response.json();
+            if (typeof errJson?.detail === "string") {
+              message = errJson.detail;
+            } else if (Array.isArray(errJson?.detail) && errJson.detail[0]?.msg) {
+              message = errJson.detail[0].msg;
+            }
+          } catch {
+            // Keep generic error message
           }
-        } catch {
-          // Keep generic error message
+          setValidationError(message);
+          return;
         }
-        setValidationError(message);
-        return;
+
+        const data = (await response.json()) as AnalyzeResponse;
+        setAnalysis(data);
+        saveLastAnalysis(data);
+
+        const savedEdits = loadDraftEdits(data.original_text);
+        if (savedEdits) {
+          setEditable(savedEdits);
+          setHasEdits(true);
+        } else {
+          setEditable(toEditableState(data));
+          setHasEdits(false);
+        }
+
+        setIsEditingInput(false);
+        setActiveHighlight(null);
+        setActiveTab("audit");
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        setValidationError(
+          "Unable to reach the BriefReady API. Ensure the backend server is running."
+        );
+      } finally {
+        analyzeLockRef.current = false;
+        setIsLoading(false);
       }
-
-      const data = (await response.json()) as AnalyzeResponse;
-      setAnalysis(data);
-      saveLastAnalysis(data);
-
-      const savedEdits = loadDraftEdits(data.original_text);
-      if (savedEdits) {
-        setEditable(savedEdits);
-        setHasEdits(true);
-      } else {
-        setEditable(toEditableState(data));
-        setHasEdits(false);
-      }
-
-      setIsEditingInput(false);
-      setActiveHighlight(null);
-      setActiveTab("audit");
-    } catch {
-      setValidationError("Unable to reach the BriefReady API. Ensure the backend server is running.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [projectType]);
+    },
+    [projectType]
+  );
 
   const runReplyAnalysis = useCallback(
     async (overrideText?: string) => {
-      if (!analysis || isAnalyzingReply) return;
+      if (!analysis || replyLockRef.current || isAnalyzingReply) return;
       const textToAnalyze = overrideText ?? replyInput;
 
       if (!textToAnalyze || !textToAnalyze.trim()) {
         setReplyValidationError("Paste a client reply before analyzing.");
         return;
       }
-      if (Array.from(textToAnalyze).length > 15000) {
-        setReplyValidationError("Client reply must be 15,000 characters or fewer.");
+      const replyCharCount = Array.from(textToAnalyze).length;
+      if (replyCharCount > 15000) {
+        setReplyValidationError(
+          `Client reply must be 15,000 characters or fewer (currently ${replyCharCount.toLocaleString()}).`
+        );
         return;
       }
 
+      replyLockRef.current = true;
       replyAbortRef.current?.abort();
       const controller = new AbortController();
       replyAbortRef.current = controller;
@@ -278,6 +372,7 @@ export default function App() {
           "Unable to reach the BriefReady API. Ensure the backend server is running."
         );
       } finally {
+        replyLockRef.current = false;
         setIsAnalyzingReply(false);
       }
     },
@@ -289,20 +384,34 @@ export default function App() {
     : null;
 
   const handleLoadSampleReply = () => {
-    if (!matchingSample) return;
+    if (!matchingSample || replyLockRef.current || isAnalyzingReply) return;
     setReplyInput(matchingSample.sampleReply);
     setReplyValidationError(null);
     void runReplyAnalysis(matchingSample.sampleReply);
   };
 
   const handleSelectSample = (sample: SampleRequest) => {
+    if (analyzeLockRef.current || isLoading) return;
+    saveSkipIntro(true);
     setRawInput(sample.text);
     setValidationError(null);
     void runAnalysis(sample.text, sample.id);
   };
 
   const handleResetWorkspace = () => {
+    if (resetLockRef.current) return;
+    resetLockRef.current = true;
+    window.setTimeout(() => {
+      resetLockRef.current = false;
+    }, 250);
+
+    analyzeAbortRef.current?.abort();
     replyAbortRef.current?.abort();
+    analyzeLockRef.current = false;
+    replyLockRef.current = false;
+    setIsLoading(false);
+    setIsAnalyzingReply(false);
+
     if (analysis) {
       clearDraftEdits(analysis.original_text);
     }
@@ -383,6 +492,7 @@ export default function App() {
               risk_assessment: snapshot.risk_assessment,
             };
 
+      saveSkipIntro(true);
       setAnalysis(restoredAnalysis);
       saveLastAnalysis(restoredAnalysis);
 
@@ -418,9 +528,18 @@ export default function App() {
   };
 
   const handleDownloadSignOffPdf = () => {
-    if (!signOffPackData) return;
-    const filename = exportSignOffPdf(signOffPackData);
-    showToast(`Downloaded ${filename}`);
+    if (!signOffPackData || pdfLockRef.current || isDownloadingPdf) return;
+    pdfLockRef.current = true;
+    setIsDownloadingPdf(true);
+    try {
+      const filename = exportSignOffPdf(signOffPackData);
+      showToast(`Downloaded ${filename}`);
+    } finally {
+      window.setTimeout(() => {
+        pdfLockRef.current = false;
+        setIsDownloadingPdf(false);
+      }, 350);
+    }
   };
 
   const persistEditable = (next: EditableWorkspaceState) => {
@@ -596,12 +715,73 @@ export default function App() {
       <CommandBar
         mode={analysis?.mode ?? null}
         processingMs={analysis?.processing_ms ?? null}
-        isLoading={isLoading}
-        activeSampleId={activeSampleId}
-        onSelectSample={handleSelectSample}
+        isLoading={isLoading || isAnalyzingReply}
+        inWorkbench={inWorkbench}
+        onJumpToWorkbench={handleJumpToWorkbench}
+        onJumpToOverview={handleJumpToOverview}
       />
 
-      <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col px-4 py-4 sm:px-6 sm:py-5">
+      <ScrollShowcase onJumpToWorkbench={handleJumpToWorkbench} />
+
+      <main
+        id="workbench-root"
+        ref={workbenchRef}
+        className="mx-auto flex w-full max-w-[1600px] flex-1 scroll-mt-16 flex-col px-4 pb-6 pt-6 sm:px-6 sm:pb-8 sm:pt-7"
+      >
+        {/* Workbench Quick-Start Bar: 1-Click Samples + Snapshot Import */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-zinc-800/90 bg-[#111113] px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold tracking-tight text-zinc-200">
+              Evidence Workbench
+            </span>
+            <span className="hidden text-xs text-zinc-500 md:inline">
+              · Paste a client message or load a sample scenario
+            </span>
+          </div>
+
+          <nav
+            aria-label="Sample client requests"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            <span className="mr-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+              Samples
+            </span>
+            {SAMPLE_REQUESTS.map((sample) => {
+              const isSelected = activeSampleId === sample.id;
+              return (
+                <button
+                  key={sample.id}
+                  type="button"
+                  disabled={isLoading || isAnalyzingReply}
+                  onClick={() => handleSelectSample(sample)}
+                  title={sample.shortDescription}
+                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50 ${
+                    isSelected
+                      ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-200"
+                      : "border-zinc-800 bg-[#0D0D10] text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100"
+                  }`}
+                >
+                  {sample.label}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={handleTriggerImportSnapshot}
+              className="ml-1 inline-flex items-center gap-1 rounded-md border border-zinc-700/90 bg-[#16161A] px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              <Upload className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+              Import Snapshot
+            </button>
+          </nav>
+        </div>
+
+        <AgenticBuildLoader
+          isActive={isLoading || isAnalyzingReply}
+          modeLabel={isAnalyzingReply ? "reply" : "initial"}
+        />
+
         <input
           ref={snapshotInputRef}
           type="file"
@@ -864,6 +1044,7 @@ export default function App() {
         isOpen={isSignOffOpen}
         data={signOffPackData}
         analysis={analysis}
+        isDownloadingPdf={isDownloadingPdf}
         onClose={() => setIsSignOffOpen(false)}
         onDownloadPdf={handleDownloadSignOffPdf}
       />
