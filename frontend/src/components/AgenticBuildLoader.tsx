@@ -51,12 +51,12 @@ export function AgenticBuildLoader({
       role="status"
       aria-live="polite"
       aria-label="Running 3-stage anti-hallucination pipeline"
-      className="mb-3 overflow-hidden rounded-xl border border-emerald-500/35 bg-[#0D0D10] p-3 shadow-lg"
+      className="mb-3 overflow-hidden rounded-xl border border-[var(--emerald-border)] bg-surface p-3 shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-medium text-emerald-200">
+        <div className="flex items-center gap-2 text-xs font-medium text-[var(--emerald-text)]">
           <Loader2
-            className="h-3.5 w-3.5 animate-spin text-emerald-400 motion-reduce:animate-none"
+            className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
             aria-hidden="true"
           />
           <span>
@@ -65,8 +65,8 @@ export function AgenticBuildLoader({
               : "Running 3-Stage Anti-Hallucination Pipeline…"}
           </span>
         </div>
-        <span className="inline-flex items-center gap-1 font-mono text-[10px] text-zinc-400">
-          <ShieldCheck className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1 font-mono text-[10px] text-muted">
+          <ShieldCheck className="h-3 w-3 text-[var(--emerald-line)]" aria-hidden="true" />
           Zero-invention lock active
         </span>
       </div>
@@ -74,9 +74,9 @@ export function AgenticBuildLoader({
       {/* Smooth CSS-only indeterminate shimmer bar (compositor transform) */}
       <div
         aria-hidden="true"
-        className="relative mt-2.5 h-1 w-full overflow-hidden rounded-full bg-zinc-800"
+        className="relative mt-2.5 h-1 w-full overflow-hidden rounded-full bg-elevated"
       >
-        <div className="agentic-loader-sweep h-full w-1/2 rounded-full bg-gradient-to-r from-transparent via-emerald-400 to-transparent motion-reduce:w-full motion-reduce:translate-x-0 motion-reduce:bg-emerald-500/60" />
+        <div className="agentic-loader-sweep h-full w-1/2 rounded-full bg-gradient-to-r from-transparent via-[var(--emerald-line)] to-transparent motion-reduce:w-full motion-reduce:translate-x-0 motion-reduce:bg-[var(--emerald-line)]" />
       </div>
 
       {/* 3-Stage Indicator Steps */}
@@ -89,18 +89,18 @@ export function AgenticBuildLoader({
               key={stage.id}
               className={`rounded-lg border px-2.5 py-1.5 text-[11px] transition-colors ${
                 isCurrent
-                  ? "border-emerald-500/45 bg-emerald-500/10 text-emerald-100"
+                  ? "badge-emerald font-medium"
                   : isCompleted
-                  ? "border-emerald-500/25 bg-[#111113] text-emerald-300/90"
-                  : "border-zinc-800/80 bg-[#111113] text-zinc-500"
+                  ? "border-[var(--emerald-border)] bg-subtle text-[var(--emerald-text)]"
+                  : "border-line bg-subtle text-muted"
               }`}
             >
               <div className="flex items-center justify-between gap-1 font-semibold">
                 <span>{stage.title}</span>
                 {isCompleted ? (
-                  <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                  <Check className="h-3 w-3" aria-hidden="true" />
                 ) : isCurrent ? (
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--emerald-line)]" />
                 ) : null}
               </div>
               <p className="mt-0.5 truncate text-[10px] opacity-80">

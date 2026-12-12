@@ -4,7 +4,6 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import {
   AlertTriangle,
-  ArrowDown,
   ArrowRight,
   CheckCircle2,
   GitCompareArrows,
@@ -17,10 +16,14 @@ import {
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 interface ScrollShowcaseProps {
-  onJumpToWorkbench: () => void;
+  onExploreDemo: () => void;
+  onOpenWorkspace: () => void;
 }
 
-export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
+export function ScrollShowcase({
+  onExploreDemo,
+  onOpenWorkspace,
+}: ScrollShowcaseProps) {
   const containerRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const beat1Ref = useRef<HTMLDivElement | null>(null);
@@ -57,21 +60,21 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
           scale: 0.96,
           clipPath: "inset(10% 8% 12% 8% round 20px)",
         });
+
+        // Keep text readable from t=0 using theme CSS variables
         gsap.set(quotes, {
           autoAlpha: 1,
-          color: "#e4e4e7",
-          backgroundColor: "rgba(16, 185, 129, 0)",
+          backgroundColor: "transparent",
         });
         gsap.set(vaguePills, {
           autoAlpha: 1,
-          color: "#e4e4e7",
-          backgroundColor: "rgba(245, 158, 11, 0)",
-          borderColor: "rgba(245, 158, 11, 0)",
+          backgroundColor: "transparent",
+          borderColor: "transparent",
         });
         gsap.set(tbcLocks, { autoAlpha: 0.6, x: 6 });
         gsap.set(cursorPreRef.current, { x: 0, y: 0, autoAlpha: 1 });
-        gsap.set(cursorVerifyRef.current, { x: -16, y: 4, autoAlpha: 0.25 });
-        gsap.set(cursorRiskRef.current, { x: -24, y: 4, autoAlpha: 0.25 });
+        gsap.set(cursorVerifyRef.current, { x: -16, y: 4, autoAlpha: 0.35 });
+        gsap.set(cursorRiskRef.current, { x: -24, y: 4, autoAlpha: 0.35 });
 
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -102,8 +105,6 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
           },
         });
 
-        // Total timeline duration = 1.00 so scroll progress % matches keyframes 1:1
-        // Beat 1 (0.00 -> 0.42): Peak annotated view around 35%
         tl.to(
           cursorPreRef.current,
           { x: 24, y: -4, autoAlpha: 1, duration: 0.14, ease: "power2.out" },
@@ -112,9 +113,9 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
           .to(
             vaguePills,
             {
-              color: "#fde68a",
-              backgroundColor: "rgba(245, 158, 11, 0.16)",
-              borderColor: "rgba(245, 158, 11, 0.45)",
+              backgroundColor: "var(--amber-bg)",
+              borderColor: "var(--amber-border)",
+              color: "var(--amber-text)",
               stagger: 0.03,
               duration: 0.12,
               ease: "power2.out",
@@ -129,8 +130,8 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
           .to(
             quotes,
             {
-              color: "#a7f3d0",
-              backgroundColor: "rgba(16, 185, 129, 0.16)",
+              backgroundColor: "var(--emerald-bg)",
+              color: "var(--emerald-text)",
               stagger: 0.03,
               duration: 0.12,
               ease: "power2.out",
@@ -147,7 +148,6 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
             { autoAlpha: 1, x: 0, stagger: 0.03, duration: 0.12, ease: "power2.out" },
             0.23
           )
-          // Transition Beat 1 -> Beat 2 (0.41 -> 0.50)
           .to(
             beat1,
             { autoAlpha: 0, y: -20, duration: 0.09, ease: "power2.in" },
@@ -158,7 +158,6 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
             { autoAlpha: 1, y: 0, duration: 0.1, ease: "power2.out" },
             0.47
           )
-          // Hold Beat 2 cleanly through ~70%, then transition to Beat 3 (0.73 -> 1.00)
           .to(
             beat2,
             { autoAlpha: 0, y: -18, duration: 0.09, ease: "power2.in" },
@@ -198,26 +197,30 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
       id="showcase-top"
       ref={containerRef}
       aria-label="BriefReady Overview Showcase"
-      className="relative border-b border-zinc-800/80 bg-[#09090B]"
+      className="relative bg-canvas"
     >
       <div
         ref={stageRef}
-        className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-[1440px] flex-col justify-between px-4 pb-5 pt-16 sm:px-6 sm:pb-8 sm:pt-20 lg:px-8"
+        className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-[1440px] flex-col justify-between px-4 pb-6 pt-20 sm:px-6 sm:pb-8 sm:pt-24 lg:px-8"
       >
         {/* Top Hero Intro & Beat Pill Rail */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300">
-              <Sparkles className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+            <div className="badge-emerald inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium">
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
               Anti-Hallucination Scope &amp; Brief Workbench
             </div>
-            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl lg:text-4xl">
+            <h1
+              id="landing-heading"
+              tabIndex={-1}
+              className="mt-3 text-2xl font-semibold tracking-tight text-ink focus:outline-none sm:text-3xl lg:text-4xl"
+            >
               Turn messy client threads into evidence-backed briefs.
             </h1>
-            <p className="mt-2 max-w-xl text-xs leading-relaxed text-zinc-400 sm:text-sm">
+            <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted sm:text-sm">
               Every confirmed requirement is verified verbatim against original text.
               Unresolved gaps lock transparently to{" "}
-              <code className="rounded border border-zinc-800 bg-[#111113] px-1.5 py-0.5 font-mono text-[11px] text-zinc-200">
+              <code className="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">
                 To be confirmed
               </code>
               .
@@ -226,20 +229,20 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
 
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="flex flex-wrap items-center gap-1.5 rounded-lg border border-zinc-800/90 bg-[#111113] p-1"
+              className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface p-1 shadow-sm"
               aria-label="Showcase progress stages"
             >
               {[
                 { num: 1 as const, label: "01 Agentic Build" },
                 { num: 2 as const, label: "02 Msg 2 & Risk" },
-                { num: 3 as const, label: "03 Workbench Reveal" },
+                { num: 3 as const, label: "03 Workspace Ready" },
               ].map((b) => (
                 <span
                   key={b.num}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     activeBeat === b.num
-                      ? "border border-emerald-500/35 bg-emerald-500/15 text-emerald-200"
-                      : "text-zinc-500"
+                      ? "badge-cobalt border"
+                      : "text-muted"
                   }`}
                 >
                   {b.label}
@@ -249,119 +252,121 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
 
             <button
               type="button"
-              onClick={onJumpToWorkbench}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-[#16161A] px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              onClick={onExploreDemo}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-cobalt px-3 py-1.5 text-xs font-semibold text-cobalt-fg transition-colors hover:bg-cobalt-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
             >
-              Skip to Live Tool
-              <ArrowDown className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              Explore Demo
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* Center Pinned Editorial Stage (Grid stack on no-reduce, vertical stack under reduced motion) */}
+        {/* Center Pinned Editorial Stage */}
         <div className="my-5 grid flex-1 items-center">
           {/* BEAT 1 — Agentic Build */}
           <div
             ref={beat1Ref}
-            className="col-start-1 row-start-1 grid gap-4 rounded-2xl border border-zinc-800 bg-[#111113] p-4 shadow-2xl sm:p-6 lg:grid-cols-[1.25fr_0.95fr] motion-reduce:static motion-reduce:mb-4"
+            className="surface-card col-start-1 row-start-1 grid gap-4 rounded-2xl p-4 sm:p-6 lg:grid-cols-[1.25fr_0.95fr] motion-reduce:static motion-reduce:mb-4"
           >
-            <div className="relative overflow-hidden rounded-xl border border-zinc-800/90 bg-[#09090B] p-4 sm:p-5">
-              <div className="mb-3 flex items-center justify-between text-[11px] text-zinc-500">
+            <div className="relative overflow-hidden rounded-xl border border-line bg-subtle p-4 sm:p-5">
+              <div className="mb-3 flex items-center justify-between text-[11px] text-muted">
                 <span className="font-mono uppercase tracking-wider">
                   Beat 01 · Client Request Evidence Scan
                 </span>
-                <span className="font-mono text-emerald-400/90">Stage 1 -&gt; Stage 3</span>
+                <span className="font-mono text-[var(--emerald-text)]">
+                  Stage 1 -&gt; Stage 3
+                </span>
               </div>
 
-              <div className="relative space-y-2.5 text-sm leading-relaxed text-zinc-200 sm:text-base">
+              <div className="relative space-y-2.5 text-sm leading-relaxed text-ink sm:text-base">
                 <p>
                   &ldquo;Need a{" "}
-                  <span className="showcase-vague inline-flex items-center rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-200">
+                  <span className="showcase-vague inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium">
                     modern
                   </span>{" "}
                   SaaS website{" "}
-                  <span className="showcase-vague inline-flex items-center rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-200">
+                  <span className="showcase-vague inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium">
                     ASAP
                   </span>{" "}
                   &mdash;{" "}
-                  <span className="showcase-quote inline-block origin-left rounded bg-emerald-500/15 px-1 text-emerald-200 underline decoration-emerald-400/80 underline-offset-4">
+                  <span className="showcase-quote inline-block origin-left rounded px-1 underline decoration-[var(--emerald-line)] decoration-2 underline-offset-4">
                     user dashboard
                   </span>
                   ,{" "}
-                  <span className="showcase-quote inline-block origin-left rounded bg-emerald-500/15 px-1 text-emerald-200 underline decoration-emerald-400/80 underline-offset-4">
+                  <span className="showcase-quote inline-block origin-left rounded px-1 underline decoration-[var(--emerald-line)] decoration-2 underline-offset-4">
                     Stripe checkout
                   </span>
                   , and{" "}
-                  <span className="showcase-vague inline-flex items-center rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-200">
+                  <span className="showcase-vague inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium">
                     clean
                   </span>{" "}
-                  <span className="showcase-quote inline-block origin-left rounded bg-emerald-500/15 px-1 text-emerald-200 underline decoration-emerald-400/80 underline-offset-4">
+                  <span className="showcase-quote inline-block origin-left rounded px-1 underline decoration-[var(--emerald-line)] decoration-2 underline-offset-4">
                     admin panel
                   </span>
                   .
                 </p>
                 <p>Hosting and launch date still flexible — let me know!&rdquo;</p>
 
-                {/* Labeled Agent Cursors Track (dedicated lane below copy, hidden under reduced motion) */}
+                {/* Dedicated Agent Cursor Rail */}
                 <div
                   aria-hidden="true"
-                  className="mt-4 hidden flex-wrap items-center gap-3 border-t border-zinc-800/70 pt-3 sm:flex motion-reduce:hidden"
+                  className="mt-4 hidden flex-wrap items-center gap-3 border-t border-line pt-3 sm:flex motion-reduce:hidden"
                 >
                   <div
                     ref={cursorPreRef}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-zinc-950 px-2.5 py-0.5 text-[10px] font-medium text-amber-200 shadow-lg"
+                    className="badge-amber inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium shadow-sm"
                   >
-                    <MousePointer2 className="h-3 w-3 text-amber-400" />
+                    <MousePointer2 className="h-3 w-3" />
                     @Pre-Scanner
                   </div>
                   <div
                     ref={cursorVerifyRef}
-                    className="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 bg-zinc-950 px-2.5 py-0.5 text-[10px] font-medium text-emerald-200 shadow-lg"
+                    className="badge-emerald inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium shadow-sm"
                   >
-                    <MousePointer2 className="h-3 w-3 text-emerald-400" />
+                    <MousePointer2 className="h-3 w-3" />
                     @Quote-Verifier
                   </div>
                   <div
                     ref={cursorRiskRef}
-                    className="inline-flex items-center gap-1 rounded-full border border-rose-400/50 bg-zinc-950 px-2.5 py-0.5 text-[10px] font-medium text-rose-200 shadow-lg"
+                    className="badge-rose inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium shadow-sm"
                   >
-                    <MousePointer2 className="h-3 w-3 text-rose-400" />
+                    <MousePointer2 className="h-3 w-3" />
                     @Risk-Auditor
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-800/90 bg-[#0D0D10] p-4 sm:p-5">
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-elevated p-4 sm:p-5">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                   Draft Brief Output (Strict Grounding)
                 </p>
                 <div className="mt-3 space-y-2 text-xs">
-                  <div className="flex items-center justify-between rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2">
-                    <span className="text-zinc-300">Confirmed Features</span>
-                    <span className="inline-flex items-center gap-1 font-medium text-emerald-300">
+                  <div className="badge-emerald flex items-center justify-between rounded-lg border px-3 py-2">
+                    <span>Confirmed Features</span>
+                    <span className="inline-flex items-center gap-1 font-semibold">
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       3 Verbatim Quotes
                     </span>
                   </div>
-                  <div className="showcase-lock flex items-center justify-between rounded-lg border border-zinc-800 bg-[#111113] px-3 py-2">
-                    <span className="text-zinc-400">Timeline</span>
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-200">
-                      <Lock className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                  <div className="showcase-lock flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2">
+                    <span className="text-muted">Timeline</span>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ink">
+                      <Lock className="h-3 w-3 text-muted" aria-hidden="true" />
                       To be confirmed
                     </span>
                   </div>
-                  <div className="showcase-lock flex items-center justify-between rounded-lg border border-zinc-800 bg-[#111113] px-3 py-2">
-                    <span className="text-zinc-400">Responsibilities</span>
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-200">
-                      <Lock className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                  <div className="showcase-lock flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2">
+                    <span className="text-muted">Responsibilities</span>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ink">
+                      <Lock className="h-3 w-3 text-muted" aria-hidden="true" />
                       To be confirmed
                     </span>
                   </div>
                 </div>
               </div>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-muted">
                 3 vague terms flagged before kickoff; unverified assumptions blocked.
               </p>
             </div>
@@ -370,87 +375,102 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
           {/* BEAT 2 — Round 3 Evolution & Risk Catch */}
           <div
             ref={beat2Ref}
-            className="col-start-1 row-start-1 grid gap-4 rounded-2xl border border-zinc-800 bg-[#111113] p-4 shadow-2xl sm:p-6 lg:grid-cols-2 motion-reduce:static motion-reduce:mb-4"
+            className="surface-card col-start-1 row-start-1 grid gap-4 rounded-2xl p-4 sm:p-6 lg:grid-cols-2 motion-reduce:static motion-reduce:mb-4"
           >
-            <div className="rounded-xl border border-emerald-500/30 bg-[#09090B] p-4 sm:p-5">
+            <div className="rounded-xl border border-[var(--emerald-border)] bg-subtle p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--emerald-text)]">
                   <GitCompareArrows className="h-4 w-4" aria-hidden="true" />
                   Beat 02 · Client Reply Evolution (Msg 2)
                 </span>
-                <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                <span className="badge-emerald rounded border px-2 py-0.5 font-mono text-[10px]">
                   Resolved · Msg 2
                 </span>
               </div>
-              <p className="mt-3 rounded-lg border border-zinc-800 bg-[#111113] p-3 text-xs leading-relaxed text-zinc-200 sm:text-sm">
+              <p className="mt-3 rounded-lg border border-line bg-surface p-3 text-xs leading-relaxed text-ink sm:text-sm">
                 &ldquo;Can we go live{" "}
-                <span className="rounded bg-emerald-500/15 px-1 text-emerald-200 underline decoration-emerald-400">
-                  this Friday
-                </span>{" "}
+                <span className="evidence-emerald rounded px-1">this Friday</span>{" "}
                 for a max budget of{" "}
-                <span className="rounded bg-rose-500/15 px-1 text-rose-200 underline decoration-rose-400">
-                  $1,800
-                </span>
+                <span className="evidence-rose rounded px-1">$1,800</span>
                 ?&rdquo;
               </p>
-              <div className="mt-3 flex items-center justify-between text-xs text-zinc-400">
+              <div className="mt-3 flex items-center justify-between text-xs text-muted">
                 <span>Timeline upgraded:</span>
-                <span className="font-mono text-[11px] text-emerald-300">
+                <span className="font-mono text-[11px] font-medium text-[var(--emerald-text)]">
                   To be confirmed -&gt; this Friday
                 </span>
               </div>
             </div>
 
-            <div className="rounded-xl border border-rose-500/30 bg-[#09090B] p-4 sm:p-5">
+            <div className="rounded-xl border border-[var(--rose-border)] bg-subtle p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-300">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--rose-text)]">
                   <AlertTriangle className="h-4 w-4" aria-hidden="true" />
                   Scope Contradiction Caught
                 </span>
-                <span className="rounded border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] uppercase text-rose-200">
+                <span className="badge-rose rounded border px-2 py-0.5 font-mono text-[10px] uppercase">
                   Budget vs Timeline Risk
                 </span>
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-zinc-300 sm:text-sm">
-                <strong className="text-zinc-100">Web App Profile Alert:</strong>{" "}
-                Combining <span className="text-zinc-100">user dashboard + Stripe + admin panel</span> with a{" "}
-                <span className="text-rose-200">$1,800</span> budget and{" "}
-                <span className="text-rose-200">&ldquo;this Friday&rdquo;</span> deadline scores{" "}
-                <span className="font-mono font-semibold text-rose-300">84 / 100 Critical Risk</span>.
+              <p className="mt-3 text-xs leading-relaxed text-ink-2 sm:text-sm">
+                <strong className="text-ink">Web App Profile Alert:</strong>{" "}
+                Combining{" "}
+                <span className="font-medium text-ink">
+                  user dashboard + Stripe + admin panel
+                </span>{" "}
+                with a <span className="font-medium text-[var(--rose-text)]">$1,800</span>{" "}
+                budget and{" "}
+                <span className="font-medium text-[var(--rose-text)]">
+                  &ldquo;this Friday&rdquo;
+                </span>{" "}
+                deadline scores{" "}
+                <span className="font-mono font-semibold text-[var(--rose-text)]">
+                  84 / 100 Critical Risk
+                </span>
+                .
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
-                <span className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-[#111113] px-2 py-0.5">
-                  <ShieldAlert className="h-3 w-3 text-amber-400" aria-hidden="true" />
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                <span className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2 py-0.5">
+                  <ShieldAlert className="h-3 w-3 text-[var(--amber-text)]" aria-hidden="true" />
                   Generates P1 Client Questions + Sign-Off PDF
                 </span>
               </div>
             </div>
           </div>
 
-          {/* BEAT 3 — Clip-Path Workbench Reveal */}
+          {/* BEAT 3 — Clip-Path Workspace Reveal */}
           <div
             ref={beat3Ref}
-            className="col-start-1 row-start-1 rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-[#111113] via-[#0D0D10] to-[#09090B] p-6 text-center shadow-2xl sm:p-8 motion-reduce:static"
+            className="surface-card col-start-1 row-start-1 rounded-2xl border border-[var(--accent-soft-border)] bg-surface p-6 text-center sm:p-8 motion-reduce:static"
           >
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300">
+            <span className="badge-emerald inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Beat 03 · Ready for Live Audit
+              Beat 03 · Dedicated Split-Pane Workspace
             </span>
-            <h2 className="mt-3 text-lg font-semibold tracking-tight text-zinc-100 sm:text-2xl">
-              Zero login. Full native workbench directly below.
+            <h2 className="mt-3 text-lg font-semibold tracking-tight text-ink sm:text-2xl">
+              Zero login. Full-screen evidence workbench.
             </h2>
-            <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-zinc-400 sm:text-sm">
-              Paste your own client email, load one of 3 realistic samples, merge Message 2 replies,
-              inspect project-type risk scores, and export a Client Sign-Off Pack PDF or{" "}
-              <code className="font-mono text-zinc-200">.briefready.json</code> snapshot.
+            <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-muted sm:text-sm">
+              Launch the preloaded interactive demo or open a clean workspace to audit
+              your own client thread, compare Message 2 diffs, and export a Client
+              Sign-Off Pack PDF or{" "}
+              <code className="font-mono text-ink">.briefready.json</code> snapshot.
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={onJumpToWorkbench}
-                className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                onClick={onExploreDemo}
+                className="inline-flex items-center gap-2 rounded-lg bg-cobalt px-4 py-2 text-xs font-semibold text-cobalt-fg transition-colors hover:bg-cobalt-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
               >
-                Enter Split-Pane Workbench
+                Explore Demo
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenWorkspace}
+                className="inline-flex items-center gap-2 rounded-lg border border-line bg-elevated px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
+              >
+                Open Workspace
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
@@ -458,10 +478,10 @@ export function ScrollShowcase({ onJumpToWorkbench }: ScrollShowcaseProps) {
         </div>
 
         {/* Bottom Scroll Cue */}
-        <div className="flex items-center justify-between border-t border-zinc-900 pt-3 text-[11px] text-zinc-500">
-          <span>Scroll through the 3-beat audit pipeline or jump straight in</span>
+        <div className="flex items-center justify-between border-t border-line pt-3 text-[11px] text-muted">
+          <span>Scroll through the 3-beat audit pipeline or launch the workspace</span>
           <span className="hidden font-mono sm:inline">
-            GSAP ScrollTrigger · Zero WebGL · Reduced-Motion Safe
+            Editorial Light · Midnight Dark · Reduced-Motion Safe
           </span>
         </div>
       </div>

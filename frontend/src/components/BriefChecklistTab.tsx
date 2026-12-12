@@ -25,7 +25,7 @@ function isTbc(value: string): boolean {
 function TbcBadge({ show }: { show: boolean }) {
   if (!show) return null;
   return (
-    <span className="inline-flex items-center rounded border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-rose-300">
+    <span className="badge-rose inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide">
       To be confirmed
     </span>
   );
@@ -54,14 +54,14 @@ function EditableListSection({
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-zinc-800/90 bg-[#0D0D10] p-3">
+    <div className="space-y-2 rounded-lg border border-line bg-subtle p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-zinc-200">{title}</span>
+        <span className="text-xs font-semibold text-ink">{title}</span>
         <TbcBadge show={items.length === 0} />
       </div>
 
       {items.length === 0 ? (
-        <p className="text-xs italic text-zinc-500">
+        <p className="text-xs italic text-muted">
           To be confirmed — no verified items extracted yet. Add confirmed items below.
         </p>
       ) : (
@@ -77,13 +77,13 @@ function EditableListSection({
                   copy[idx] = e.target.value;
                   onChange(copy);
                 }}
-                className="min-w-0 flex-1 rounded-md border border-zinc-800 bg-[#111113] px-2.5 py-1.5 text-xs text-zinc-100 focus:border-zinc-500 focus:outline-none"
+                className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-cobalt focus:outline-none"
               />
               <button
                 type="button"
                 aria-label={`Remove ${title} item ${idx + 1}`}
                 onClick={() => onChange(items.filter((_, i) => i !== idx))}
-                className="rounded p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-rose-400"
+                className="rounded p-1.5 text-muted transition-colors hover:bg-elevated hover:text-[var(--rose-text)]"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -106,12 +106,12 @@ function EditableListSection({
             }
           }}
           placeholder={addPlaceholder}
-          className="min-w-0 flex-1 rounded-md border border-dashed border-zinc-700 bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+          className="min-w-0 flex-1 rounded-md border border-dashed border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-muted focus:border-cobalt focus:outline-none"
         />
         <button
           type="button"
           onClick={handleAdd}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-[#16161A] px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800"
+          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:border-line-strong hover:text-ink"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           Add
@@ -178,15 +178,15 @@ export function BriefChecklistTab({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-muted">
           All edits save automatically to this browser. Unverified gaps stay locked to{" "}
-          <span className="font-mono text-zinc-200">To be confirmed</span>.
+          <span className="font-mono font-medium text-ink">To be confirmed</span>.
         </p>
         <button
           type="button"
           onClick={onResetToExtracted}
           disabled={!hasEdits}
-          className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-[#0D0D10] px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-md border border-line bg-subtle px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
         >
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
           Reset to Extracted
@@ -194,11 +194,11 @@ export function BriefChecklistTab({
       </div>
 
       {/* Project Summary */}
-      <div className="space-y-1.5 rounded-lg border border-zinc-800/90 bg-[#0D0D10] p-3">
+      <div className="space-y-1.5 rounded-lg border border-line bg-subtle p-3">
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="brief-project-summary"
-            className="text-xs font-semibold text-zinc-200"
+            className="text-xs font-semibold text-ink"
           >
             Project Summary
           </label>
@@ -209,7 +209,7 @@ export function BriefChecklistTab({
           rows={2}
           value={draftBrief.project_summary}
           onChange={(e) => updateScalar("project_summary", e.target.value)}
-          className="w-full resize-y rounded-md border border-zinc-800 bg-[#111113] px-2.5 py-2 text-xs leading-relaxed text-zinc-100 focus:border-zinc-500 focus:outline-none"
+          className="w-full resize-y rounded-md border border-line bg-surface px-2.5 py-2 text-xs leading-relaxed text-ink focus:border-cobalt focus:outline-none"
         />
       </div>
 
@@ -238,12 +238,12 @@ export function BriefChecklistTab({
           return (
             <div
               key={key}
-              className="space-y-1.5 rounded-lg border border-zinc-800/90 bg-[#0D0D10] p-3"
+              className="space-y-1.5 rounded-lg border border-line bg-subtle p-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor={`brief-${key}`}
-                  className="text-xs font-semibold text-zinc-200"
+                  className="text-xs font-semibold text-ink"
                 >
                   {label}
                 </label>
@@ -254,10 +254,10 @@ export function BriefChecklistTab({
                 rows={2}
                 value={val}
                 onChange={(e) => updateScalar(key, e.target.value)}
-                className={`w-full resize-y rounded-md border bg-[#111113] px-2.5 py-1.5 text-xs leading-relaxed focus:border-zinc-500 focus:outline-none ${
+                className={`w-full resize-y rounded-md border bg-surface px-2.5 py-1.5 text-xs leading-relaxed focus:border-cobalt focus:outline-none ${
                   tbc
-                    ? "border-rose-500/25 text-zinc-400"
-                    : "border-zinc-800 text-zinc-100"
+                    ? "border-[var(--rose-border)] text-muted"
+                    : "border-line text-ink"
                 }`}
               />
             </div>
@@ -266,12 +266,12 @@ export function BriefChecklistTab({
       </div>
 
       {/* Interactive Deliverables Checklist */}
-      <div className="space-y-2.5 rounded-lg border border-zinc-800/90 bg-[#0D0D10] p-3">
+      <div className="space-y-2.5 rounded-lg border border-line bg-subtle p-3">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold text-zinc-200">
+          <h3 className="text-xs font-semibold text-ink">
             Deliverables &amp; Verification Checklist
           </h3>
-          <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+          <span className="font-mono text-[11px] text-muted tabular-nums">
             {checklist.filter((i) => i.checked).length}/{checklist.length} done
           </span>
         </div>
@@ -280,7 +280,7 @@ export function BriefChecklistTab({
           {checklist.map((item, idx) => (
             <li
               key={item.id}
-              className="flex items-center gap-2 rounded-md border border-zinc-800/80 bg-[#111113] px-2.5 py-1.5"
+              className="flex items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-1.5"
             >
               <button
                 type="button"
@@ -294,10 +294,10 @@ export function BriefChecklistTab({
                   copy[idx] = { ...item, checked: !item.checked };
                   onUpdateChecklist(copy);
                 }}
-                className="shrink-0 text-zinc-400 hover:text-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                className="shrink-0 text-muted hover:text-[var(--emerald-line)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
               >
                 {item.checked ? (
-                  <CheckSquare className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  <CheckSquare className="h-4 w-4 text-[var(--emerald-line)]" aria-hidden="true" />
                 ) : (
                   <Square className="h-4 w-4" aria-hidden="true" />
                 )}
@@ -314,8 +314,8 @@ export function BriefChecklistTab({
                 }}
                 className={`min-w-0 flex-1 bg-transparent text-xs focus:outline-none ${
                   item.checked
-                    ? "text-zinc-500 line-through"
-                    : "text-zinc-100"
+                    ? "text-muted line-through"
+                    : "text-ink"
                 }`}
               />
 
@@ -335,8 +335,8 @@ export function BriefChecklistTab({
                 title="Click to toggle Confirmed / To be confirmed"
                 className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${
                   item.status === "Confirmed"
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                    : "border-zinc-700 bg-zinc-800/80 text-zinc-400"
+                    ? "badge-emerald"
+                    : "border-line bg-elevated text-muted"
                 }`}
               >
                 {item.status}
@@ -348,7 +348,7 @@ export function BriefChecklistTab({
                 onClick={() =>
                   onUpdateChecklist(checklist.filter((_, i) => i !== idx))
                 }
-                className="shrink-0 rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-rose-400"
+                className="shrink-0 rounded p-1 text-muted hover:bg-elevated hover:text-[var(--rose-text)]"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -370,12 +370,12 @@ export function BriefChecklistTab({
               }
             }}
             placeholder="Add deliverable or sign-off step…"
-            className="min-w-0 flex-1 rounded-md border border-dashed border-zinc-700 bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+            className="min-w-0 flex-1 rounded-md border border-dashed border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-muted focus:border-cobalt focus:outline-none"
           />
           <button
             type="button"
             onClick={handleAddChecklist}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-[#16161A] px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:border-line-strong hover:text-ink"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add Item

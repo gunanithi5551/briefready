@@ -2,12 +2,106 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
-  --scrollbar-track: #09090b;
-  --scrollbar-thumb: #27272a;
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #f7f6f2;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1efea;
+  --bg-subtle: #eceae3;
+  --bg-glass: rgba(247, 246, 242, 0.85);
+  --border-subtle: #e5e2dc;
+  --border-strong: #cbc6bc;
+
+  --text-primary: #111318;
+  --text-secondary: #323744;
+  --text-muted: #5b606e;
+
+  --accent-primary: #2546f0;
+  --accent-primary-hover: #1d3ad4;
+  --accent-primary-fg: #ffffff;
+  --accent-soft-bg: rgba(37, 70, 240, 0.08);
+  --accent-soft-border: rgba(37, 70, 240, 0.28);
+  --accent-soft-text: #1e3a8a;
+
+  --emerald-bg: #ecfdf5;
+  --emerald-bg-hover: #d1fae5;
+  --emerald-border: #6ee7b7;
+  --emerald-text: #065f46;
+  --emerald-line: #059669;
+
+  --amber-bg: #fffbeb;
+  --amber-bg-hover: #fef3c7;
+  --amber-border: #fcd34d;
+  --amber-text: #92400e;
+  --amber-line: #d97706;
+
+  --rose-bg: #fff1f2;
+  --rose-bg-hover: #ffe4e6;
+  --rose-border: #fda4af;
+  --rose-text: #9f1239;
+  --rose-line: #e11d48;
+
+  --scrollbar-track: #efede7;
+  --scrollbar-thumb: #c8c3b8;
+  --dialog-backdrop: rgba(17, 19, 24, 0.55);
+  --shadow-card: 0 1px 2px rgba(17, 19, 24, 0.05), 0 8px 24px -12px rgba(17, 19, 24, 0.08);
+
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  accent-color: #10b981;
+  accent-color: var(--accent-primary);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #090b10;
+  --bg-surface: #11141d;
+  --bg-elevated: #171b27;
+  --bg-subtle: #0d1018;
+  --bg-glass: rgba(9, 11, 16, 0.82);
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
+  --text-primary: #f4f5f7;
+  --text-secondary: #cbd0da;
+  --text-muted: #8e95a5;
+
+  --accent-primary: #4f6df5;
+  --accent-primary-hover: #647ff7;
+  --accent-primary-fg: #ffffff;
+  --accent-soft-bg: rgba(79, 109, 245, 0.14);
+  --accent-soft-border: rgba(79, 109, 245, 0.35);
+  --accent-soft-text: #bfdbfe;
+
+  --emerald-bg: rgba(16, 185, 129, 0.14);
+  --emerald-bg-hover: rgba(16, 185, 129, 0.24);
+  --emerald-border: rgba(16, 185, 129, 0.35);
+  --emerald-text: #6ee7b7;
+  --emerald-line: #10b981;
+
+  --amber-bg: rgba(245, 158, 11, 0.14);
+  --amber-bg-hover: rgba(245, 158, 11, 0.24);
+  --amber-border: rgba(245, 158, 11, 0.36);
+  --amber-text: #fcd34d;
+  --amber-line: #f59e0b;
+
+  --rose-bg: rgba(244, 63, 94, 0.14);
+  --rose-bg-hover: rgba(244, 63, 94, 0.24);
+  --rose-border: rgba(244, 63, 94, 0.38);
+  --rose-text: #fda4af;
+  --rose-line: #f43f5e;
+
+  --scrollbar-track: #090b10;
+  --scrollbar-thumb: #262b38;
+  --dialog-backdrop: rgba(6, 8, 12, 0.78);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -12px rgba(0, 0, 0, 0.45);
+
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  accent-color: var(--accent-primary);
+}
+
+::selection {
+  background-color: var(--emerald-bg-hover);
+  color: var(--text-primary);
 }
 
 @supports not (scrollbar-color: auto) {
@@ -27,6 +121,73 @@
 .pane-scroll {
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+/* Semantic Status Pills & Evidence Highlights */
+.badge-emerald {
+  background-color: var(--emerald-bg);
+  border-color: var(--emerald-border);
+  color: var(--emerald-text);
+}
+
+.badge-amber {
+  background-color: var(--amber-bg);
+  border-color: var(--amber-border);
+  color: var(--amber-text);
+}
+
+.badge-rose {
+  background-color: var(--rose-bg);
+  border-color: var(--rose-border);
+  color: var(--rose-text);
+}
+
+.badge-cobalt {
+  background-color: var(--accent-soft-bg);
+  border-color: var(--accent-soft-border);
+  color: var(--accent-soft-text);
+}
+
+.evidence-emerald {
+  background-color: var(--emerald-bg);
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--emerald-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.evidence-emerald:hover {
+  background-color: var(--emerald-bg-hover);
+}
+
+.evidence-amber {
+  background-color: var(--amber-bg);
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--amber-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.evidence-amber:hover {
+  background-color: var(--amber-bg-hover);
+}
+
+.evidence-rose {
+  background-color: var(--rose-bg);
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--rose-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.evidence-rose:hover {
+  background-color: var(--rose-bg-hover);
 }
 
 @keyframes evidence-pulse {
@@ -68,9 +229,15 @@
     outline: 2px solid currentColor;
     outline-offset: 1px;
   }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
-/* Native <dialog> modal scroll containment and dark backdrop */
+/* Native <dialog> modal scroll containment and themed backdrop */
 dialog.briefready-dialog:modal {
   overscroll-behavior: contain;
 }
@@ -78,7 +245,7 @@ dialog.briefready-dialog:modal {
 dialog.briefready-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(9, 9, 11, 0.78);
+  background-color: var(--dialog-backdrop);
   backdrop-filter: blur(4px);
 }
 

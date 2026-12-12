@@ -40,35 +40,35 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
   );
 
   return (
-    <div className="space-y-4 rounded-xl border border-zinc-800 bg-[#0D0D10] p-4 sm:p-5">
+    <div className="space-y-4 rounded-xl border border-line bg-surface p-4 sm:p-5">
       {/* Document Header Summary */}
-      <div className="rounded-lg border border-zinc-800 bg-[#111113] p-3.5">
+      <div className="rounded-lg border border-line bg-subtle p-3.5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--emerald-text)]">
               Client Sign-Off Summary
             </p>
-            <h2 className="mt-0.5 text-sm font-semibold text-zinc-100">
+            <h2 className="mt-0.5 text-sm font-semibold text-ink">
               {data.projectTitle}
             </h2>
           </div>
-          <span className="rounded-md border border-zinc-700 bg-[#16161A] px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+          <span className="rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-[11px] text-ink-2">
             {data.filename}
           </span>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap gap-2 text-[11px] text-zinc-400">
-          <span className="rounded border border-zinc-800 bg-[#0D0D10] px-2 py-0.5">
-            Type: <strong className="text-zinc-200">{data.projectTypeLabel}</strong>
+        <div className="mt-2.5 flex flex-wrap gap-2 text-[11px] text-muted">
+          <span className="rounded border border-line bg-surface px-2 py-0.5">
+            Type: <strong className="text-ink">{data.projectTypeLabel}</strong>
           </span>
-          <span className="rounded border border-zinc-800 bg-[#0D0D10] px-2 py-0.5">
-            Mode: <strong className="text-zinc-200">{data.modeLabel}</strong>
+          <span className="rounded border border-line bg-surface px-2 py-0.5">
+            Mode: <strong className="text-ink">{data.modeLabel}</strong>
           </span>
-          <span className="rounded border border-zinc-800 bg-[#0D0D10] px-2 py-0.5 font-mono tabular-nums">
-            Risk: <strong className="text-zinc-200">{data.riskScore}/100</strong> (
+          <span className="rounded border border-line bg-surface px-2 py-0.5 font-mono tabular-nums">
+            Risk: <strong className="text-ink">{data.riskScore}/100</strong> (
             {data.riskLevel})
           </span>
-          <span className="rounded border border-zinc-800 bg-[#0D0D10] px-2 py-0.5 font-mono">
+          <span className="rounded border border-line bg-surface px-2 py-0.5 font-mono">
             {data.exportedAtLabel}
           </span>
         </div>
@@ -76,11 +76,11 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
 
       {/* 1. Confirmed Scope */}
       <section className="space-y-2">
-        <h3 className="border-b border-zinc-800 pb-1 text-xs font-semibold uppercase tracking-wide text-zinc-300">
+        <h3 className="border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-ink-2">
           1. Confirmed Scope &amp; Brief Summary
         </h3>
         {data.confirmedFields.length === 0 ? (
-          <p className="text-xs italic text-zinc-500">
+          <p className="text-xs italic text-muted">
             No confirmed requirements yet. Unresolved items are listed in Section 2.
           </p>
         ) : (
@@ -88,19 +88,19 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
             {data.confirmedFields.map((field) => (
               <div
                 key={field.label}
-                className="rounded-lg border border-zinc-800/80 bg-[#111113] px-3 py-2"
+                className="rounded-lg border border-line bg-subtle px-3 py-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-zinc-200">
+                  <span className="text-xs font-semibold text-ink">
                     {field.label}
                   </span>
                   {field.sourceTag && (
-                    <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                    <span className="badge-emerald rounded border px-1.5 py-0.5 font-mono text-[10px]">
                       {field.sourceTag}
                     </span>
                   )}
                 </div>
-                <ul className="mt-1 space-y-0.5 text-xs text-zinc-300">
+                <ul className="mt-1 space-y-0.5 text-xs text-ink-2">
                   {field.items.map((item, idx) => (
                     <li key={idx}>
                       {field.items.length > 1 ? `• ${item}` : item}
@@ -115,25 +115,25 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
 
       {/* 2. Explicit TBC & Flagged Contradictions */}
       <section className="space-y-2">
-        <h3 className="border-b border-zinc-800 pb-1 text-xs font-semibold uppercase tracking-wide text-amber-300">
+        <h3 className="border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-[var(--amber-text)]">
           2. Explicit &ldquo;To Be Confirmed&rdquo; Assumptions &amp; Contradictions
         </h3>
-        <div className="space-y-2 rounded-lg border border-amber-500/35 bg-amber-500/5 p-3 text-xs">
+        <div className="space-y-2 rounded-lg border border-[var(--amber-border)] bg-[var(--amber-bg)] p-3 text-xs">
           {data.tbcAssumptions.length === 0 && data.contradictions.length === 0 ? (
-            <p className="text-emerald-300">
+            <p className="text-[var(--emerald-text)]">
               No open assumptions or contradictions remaining.
             </p>
           ) : (
             <>
               {data.tbcAssumptions.length > 0 && (
-                <ul className="space-y-1 text-amber-200/90">
+                <ul className="space-y-1 text-[var(--amber-text)]">
                   {data.tbcAssumptions.map((line, idx) => (
                     <li key={idx}>• {line}</li>
                   ))}
                 </ul>
               )}
               {data.contradictions.length > 0 && (
-                <ul className="space-y-1.5 border-t border-amber-500/20 pt-2 text-rose-200/90">
+                <ul className="space-y-1.5 border-t border-[var(--amber-border)] pt-2 text-[var(--rose-text)]">
                   {data.contradictions.map((c, idx) => (
                     <li key={idx}>
                       <span className="font-semibold uppercase">
@@ -153,21 +153,21 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
 
       {/* 3. Deliverables Checklist */}
       <section className="space-y-2">
-        <h3 className="border-b border-zinc-800 pb-1 text-xs font-semibold uppercase tracking-wide text-zinc-300">
+        <h3 className="border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-ink-2">
           3. Deliverables Checklist ({data.checklist.length})
         </h3>
-        <ul className="space-y-1 text-xs text-zinc-300">
+        <ul className="space-y-1 text-xs text-ink-2">
           {data.checklist.map((item) => (
             <li key={item.id} className="flex items-center gap-2">
               {item.checked ? (
-                <CheckSquare className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                <CheckSquare className="h-3.5 w-3.5 shrink-0 text-[var(--emerald-line)]" aria-hidden="true" />
               ) : (
-                <Square className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
+                <Square className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
               )}
-              <span className={item.checked ? "text-zinc-400 line-through" : "text-zinc-200"}>
+              <span className={item.checked ? "text-muted line-through" : "text-ink"}>
                 {item.text}
               </span>
-              <span className="font-mono text-[10px] text-zinc-500">
+              <span className="font-mono text-[10px] text-muted">
                 ({item.status})
               </span>
             </li>
@@ -177,11 +177,11 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
 
       {/* 4. Open Client Questions */}
       <section className="space-y-2">
-        <h3 className="border-b border-zinc-800 pb-1 text-xs font-semibold uppercase tracking-wide text-zinc-300">
+        <h3 className="border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-ink-2">
           4. Open Client Questions ({totalOpenQuestions})
         </h3>
         {totalOpenQuestions === 0 ? (
-          <p className="text-xs text-emerald-300">
+          <p className="text-xs text-[var(--emerald-text)]">
             All client discovery questions have been resolved.
           </p>
         ) : (
@@ -190,12 +190,12 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
               data.openQuestionsByPriority[p].map((q) => (
                 <div
                   key={q.id}
-                  className="rounded border border-zinc-800 bg-[#111113] px-2.5 py-1.5 text-zinc-300"
+                  className="rounded border border-line bg-subtle px-2.5 py-1.5 text-ink-2"
                 >
-                  <span className="mr-1.5 font-mono text-[10px] font-semibold text-amber-300">
+                  <span className="mr-1.5 font-mono text-[10px] font-semibold text-[var(--amber-text)]">
                     [{p}]
                   </span>
-                  <span className="mr-1.5 text-zinc-400">({q.category})</span>
+                  <span className="mr-1.5 text-muted">({q.category})</span>
                   <span>{q.question}</span>
                 </div>
               ))
@@ -203,7 +203,7 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
           </div>
         )}
         {data.resolvedQuestions.length > 0 && (
-          <p className="text-[11px] italic text-zinc-500">
+          <p className="text-[11px] italic text-muted">
             {data.resolvedQuestions.length} question(s) already answered in Message 2 and excluded from open action items.
           </p>
         )}
@@ -211,17 +211,17 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
 
       {/* 5. Approval & Sign-Off Block */}
       <section className="space-y-2">
-        <h3 className="border-b border-zinc-800 pb-1 text-xs font-semibold uppercase tracking-wide text-zinc-300">
+        <h3 className="border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-ink-2">
           5. Client Approval &amp; Sign-Off Block
         </h3>
-        <p className="text-[11px] leading-relaxed text-zinc-400">
+        <p className="text-[11px] leading-relaxed text-muted">
           Scope Lock: Only confirmed deliverables in Section 1 and Section 3 are committed.
           Any item marked &ldquo;To be confirmed&rdquo; requires written confirmation before execution.
         </p>
-        <div className="grid gap-3 pt-1 text-[11px] text-zinc-500 sm:grid-cols-3">
-          <div className="border-t border-zinc-700 pt-1">Client Name &amp; Signature</div>
-          <div className="border-t border-zinc-700 pt-1">Freelancer / Agency</div>
-          <div className="border-t border-zinc-700 pt-1">Approval Date</div>
+        <div className="grid gap-3 pt-1 text-[11px] text-muted sm:grid-cols-3">
+          <div className="border-t border-line-strong pt-1">Client Name &amp; Signature</div>
+          <div className="border-t border-line-strong pt-1">Freelancer / Agency</div>
+          <div className="border-t border-line-strong pt-1">Approval Date</div>
         </div>
       </section>
     </div>
@@ -235,28 +235,28 @@ interface SignOffBackCardProps {
 
 export function SignOffBackCard({ data, analysis }: SignOffBackCardProps) {
   return (
-    <div className="space-y-4 rounded-xl border border-zinc-800 bg-[#0D0D10] p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-[#111113] p-3.5">
+    <div className="space-y-4 rounded-xl border border-line bg-surface p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-subtle p-3.5">
         <div className="flex items-center gap-2">
-          <ShieldAlert className="h-4 w-4 text-amber-400" aria-hidden="true" />
+          <ShieldAlert className="h-4 w-4 text-[var(--amber-line)]" aria-hidden="true" />
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--amber-text)]">
               Internal Risk &amp; Contradiction Breakdown
             </p>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-muted">
               Profile: {data.projectTypeLabel} · Diff entries: {data.evolutionDiffCount}
             </p>
           </div>
         </div>
 
-        <span className="rounded-full border border-zinc-700 bg-[#16161A] px-2.5 py-0.5 font-mono text-xs text-zinc-200 tabular-nums">
+        <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 font-mono text-xs text-ink tabular-nums">
           Risk {data.riskScore}/100 ({data.riskLevel})
         </span>
       </div>
 
       {/* 6-Category Risk Scores */}
-      <div className="space-y-2 rounded-lg border border-zinc-800 bg-[#111113] p-3.5">
-        <h3 className="text-xs font-semibold text-zinc-200">
+      <div className="space-y-2 rounded-lg border border-line bg-subtle p-3.5">
+        <h3 className="text-xs font-semibold text-ink">
           6-Category Risk Breakdown
         </h3>
         <div className="space-y-2">
@@ -268,21 +268,21 @@ export function SignOffBackCard({ data, analysis }: SignOffBackCardProps) {
             return (
               <div key={category} className="space-y-1">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-zinc-300">{category}</span>
-                  <span className="font-mono text-zinc-300 tabular-nums">
+                  <span className="text-ink-2">{category}</span>
+                  <span className="font-mono text-ink tabular-nums">
                     {score}
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-elevated">
                   <div
                     className={`h-full rounded-full ${
                       score > 75
-                        ? "bg-rose-500"
+                        ? "bg-[var(--rose-line)]"
                         : score > 50
                         ? "bg-orange-500"
                         : score > 25
-                        ? "bg-amber-400"
-                        : "bg-emerald-500"
+                        ? "bg-[var(--amber-line)]"
+                        : "bg-[var(--emerald-line)]"
                     }`}
                     style={{ width: `${score}%` }}
                   />
@@ -295,15 +295,15 @@ export function SignOffBackCard({ data, analysis }: SignOffBackCardProps) {
 
       {/* Blind Spots Checked */}
       {data.blindSpotsChecked.length > 0 && (
-        <div className="space-y-1.5 rounded-lg border border-zinc-800 bg-[#111113] p-3.5">
-          <h3 className="text-xs font-semibold text-zinc-200">
+        <div className="space-y-1.5 rounded-lg border border-line bg-subtle p-3.5">
+          <h3 className="text-xs font-semibold text-ink">
             Profile Blind Spots Audited
           </h3>
           <div className="flex flex-wrap gap-1.5">
             {data.blindSpotsChecked.map((spot) => (
               <span
                 key={spot}
-                className="rounded border border-zinc-800 bg-[#0D0D10] px-2 py-0.5 text-[11px] text-zinc-300"
+                className="rounded border border-line bg-surface px-2 py-0.5 text-[11px] text-ink-2"
               >
                 {spot}
               </span>
@@ -313,15 +313,15 @@ export function SignOffBackCard({ data, analysis }: SignOffBackCardProps) {
       )}
 
       {/* Contradictions + Vague Terms */}
-      <div className="space-y-2 rounded-lg border border-zinc-800 bg-[#111113] p-3.5">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-300">
+      <div className="space-y-2 rounded-lg border border-line bg-subtle p-3.5">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--rose-text)]">
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
           <span>
             Flagged Contradictions ({data.contradictions.length}) &amp; Vague Terms ({analysis.vague_terms.length})
           </span>
         </div>
         {data.contradictions.length === 0 ? (
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-muted">
             No cross-clause scope contradictions flagged.
           </p>
         ) : (
@@ -329,16 +329,16 @@ export function SignOffBackCard({ data, analysis }: SignOffBackCardProps) {
             {data.contradictions.map((c, idx) => (
               <div
                 key={idx}
-                className="rounded border border-zinc-800 bg-[#0D0D10] p-2.5 text-xs"
+                className="rounded border border-line bg-surface p-2.5 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-zinc-100">{c.title}</span>
-                  <span className="font-mono text-[10px] uppercase text-amber-300">
+                  <span className="font-semibold text-ink">{c.title}</span>
+                  <span className="font-mono text-[10px] uppercase text-[var(--amber-text)]">
                     {c.severity}
                   </span>
                 </div>
-                <p className="mt-1 text-zinc-400">{c.explanation}</p>
-                <p className="mt-1 text-[11px] text-emerald-300/90">
+                <p className="mt-1 text-muted">{c.explanation}</p>
+                <p className="mt-1 text-[11px] text-[var(--emerald-text)]">
                   Recommended: {c.recommendedResolution}
                 </p>
               </div>
@@ -441,17 +441,17 @@ export function SignOffPreviewModal({
       ref={dialogRef}
       {...({ closedby: "any" } as Record<string, string>)}
       aria-labelledby="signoff-modal-title"
-      className="briefready-dialog m-auto w-[min(94vw,860px)] max-h-[88dvh] rounded-2xl border border-zinc-800 bg-[#111113] p-0 text-zinc-100 shadow-2xl"
+      className="briefready-dialog m-auto max-h-[88dvh] w-[min(94vw,860px)] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl"
     >
       {data && analysis && (
         <div className="flex max-h-[88dvh] flex-col">
           {/* Modal Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-4 py-3 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
             <div className="flex items-center gap-2">
-              <FileCheck2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <FileCheck2 className="h-4 w-4 text-[var(--emerald-line)]" aria-hidden="true" />
               <h1
                 id="signoff-modal-title"
-                className="text-sm font-semibold text-zinc-100"
+                className="text-sm font-semibold text-ink"
               >
                 Sign-Off Pack Preview
               </h1>
@@ -459,7 +459,7 @@ export function SignOffPreviewModal({
 
             <div className="flex flex-wrap items-center gap-2">
               <div
-                className="inline-flex rounded-lg border border-zinc-800 bg-[#09090B] p-0.5"
+                className="inline-flex rounded-lg border border-line bg-subtle p-0.5"
                 role="group"
                 aria-label="Sign-Off card face"
               >
@@ -469,8 +469,8 @@ export function SignOffPreviewModal({
                   onClick={() => setFace("front")}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     activeFace === "front"
-                      ? "bg-zinc-800 text-zinc-100"
-                      : "text-zinc-400 hover:text-zinc-200"
+                      ? "bg-surface text-ink shadow-sm"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
                   Front · Client Sign-Off
@@ -481,8 +481,8 @@ export function SignOffPreviewModal({
                   onClick={() => setFace("back")}
                   className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     activeFace === "back"
-                      ? "bg-zinc-800 text-zinc-100"
-                      : "text-zinc-400 hover:text-zinc-200"
+                      ? "bg-surface text-ink shadow-sm"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
                   <RotateCw className="h-3 w-3" aria-hidden="true" />
@@ -496,7 +496,7 @@ export function SignOffPreviewModal({
                   setFace(activeFace === "front" ? "back" : "front")
                 }
                 aria-label="Flip 3D Sign-Off card"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-200 transition-colors hover:border-emerald-400/60 hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                className="badge-cobalt inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
               >
                 <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Flip Card
@@ -506,7 +506,7 @@ export function SignOffPreviewModal({
                 type="button"
                 disabled={isDownloadingPdf}
                 onClick={onDownloadPdf}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-cobalt px-3 py-1.5 text-xs font-semibold text-cobalt-fg transition-colors hover:bg-cobalt-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 {isDownloadingPdf ? "Generating PDF…" : "Download Sign-Off PDF"}
@@ -517,7 +517,7 @@ export function SignOffPreviewModal({
                 autoFocus
                 onClick={() => dialogRef.current?.close()}
                 aria-label="Close Sign-Off Pack preview"
-                className="rounded-lg border border-zinc-800 bg-[#16161A] p-1.5 text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                className="rounded-lg border border-line bg-elevated p-1.5 text-muted transition-colors hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

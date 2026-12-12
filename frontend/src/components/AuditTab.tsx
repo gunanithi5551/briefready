@@ -126,33 +126,33 @@ export function AuditTab({
 
       {/* Brief Evolution Diff Summary Strip */}
       {evolutionSummary && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
+        <div className="rounded-lg border border-[var(--emerald-border)] bg-[var(--emerald-bg)] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
-              <GitCompareArrows className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--emerald-text)]">
+              <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Brief Evolution Diff</span>
             </div>
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
-              <span className="text-emerald-300">
+              <span className="text-[var(--emerald-text)]">
                 {evolutionSummary.resolved_count} Resolved
               </span>
-              <span className="text-zinc-600">·</span>
+              <span className="text-muted">·</span>
               <span
                 className={
                   remainingEvolutionConflicts > 0
-                    ? "text-rose-300"
-                    : "text-zinc-400"
+                    ? "text-[var(--rose-text)]"
+                    : "text-muted"
                 }
               >
                 {remainingEvolutionConflicts} Conflicts
                 {resolvedLocalConflicts > 0 && (
-                  <span className="ml-1 text-emerald-300">
+                  <span className="ml-1 text-[var(--emerald-text)]">
                     ({resolvedLocalConflicts} resolved)
                   </span>
                 )}
               </span>
-              <span className="text-zinc-600">·</span>
-              <span className="text-zinc-200">
+              <span className="text-muted">·</span>
+              <span className="text-ink-2">
                 {evolutionSummary.answered_questions_count} Questions Answered
               </span>
             </div>
@@ -180,15 +180,15 @@ export function AuditTab({
                     }
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-left text-[11px] transition-colors disabled:cursor-default ${
                       isConflict
-                        ? "border-rose-500/35 bg-rose-500/10 text-rose-200 hover:border-rose-400/60"
-                        : "border-emerald-500/30 bg-[#111113] text-emerald-200 hover:border-emerald-400/60"
+                        ? "badge-rose hover:opacity-90"
+                        : "border-[var(--emerald-border)] bg-surface text-ink hover:border-line-strong"
                     }`}
                   >
                     <span className="font-semibold">{diff.category}:</span>
-                    <span className="truncate max-w-[200px]">
+                    <span className="max-w-[200px] truncate">
                       {diff.new_value}
                     </span>
-                    <span className="rounded bg-zinc-800/90 px-1 py-0.5 font-mono text-[9px] text-zinc-300">
+                    <span className="rounded bg-elevated px-1 py-0.5 font-mono text-[9px] text-ink-2">
                       Msg 2
                     </span>
                   </button>
@@ -200,12 +200,12 @@ export function AuditTab({
       )}
 
       {/* Scope Clarity Meter */}
-      <div className="rounded-lg border border-zinc-800 bg-[#0D0D10] p-3.5">
+      <div className="rounded-lg border border-line bg-subtle p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-zinc-300">
+          <span className="text-xs font-medium text-ink-2">
             Scope Clarity Meter
           </span>
-          <span className="font-mono text-xs text-zinc-200 tabular-nums">
+          <span className="font-mono text-xs text-ink tabular-nums">
             {confirmedCount} of 6 core dimensions confirmed
           </span>
         </div>
@@ -218,17 +218,17 @@ export function AuditTab({
           {dimensionStatus.map((dim) => {
             const barColor =
               dim.state === "Conflict"
-                ? "bg-rose-500"
+                ? "bg-[var(--rose-line)]"
                 : dim.state === "Confirmed"
-                ? "bg-emerald-500"
+                ? "bg-[var(--emerald-line)]"
                 : dim.state === "Unclear"
-                ? "bg-amber-400/80"
-                : "bg-zinc-800";
+                ? "bg-[var(--amber-line)]"
+                : "bg-elevated";
             return (
               <div key={dim.category} className="space-y-1">
                 <div className={`h-1.5 rounded-full ${barColor}`} />
                 <p
-                  className="truncate text-[10px] text-zinc-500"
+                  className="truncate text-[10px] text-muted"
                   title={`${dim.category}: ${dim.state}`}
                 >
                   {dim.category.replace("Definition of Done", "DoD")}
@@ -241,9 +241,9 @@ export function AuditTab({
 
       {/* Vague Terms Strip */}
       {vagueTerms.length > 0 && (
-        <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-amber-300">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+        <div className="rounded-lg border border-[var(--amber-border)] bg-[var(--amber-bg)] p-3">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--amber-text)]">
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               Vague Terms Flagged ({vagueTerms.length}) — click to locate
             </span>
@@ -260,14 +260,14 @@ export function AuditTab({
                   type="button"
                   onClick={() => onJumpToVagueTerm(term)}
                   title={term.why_risky}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt ${
                     isSelected
-                      ? "border-amber-400 bg-amber-500/25 text-amber-100"
-                      : "border-amber-500/30 bg-[#111113] text-amber-200 hover:border-amber-400/60 hover:bg-amber-500/15"
+                      ? "badge-amber ring-1 ring-[var(--amber-line)]"
+                      : "border-[var(--amber-border)] bg-surface text-ink hover:bg-elevated"
                   }`}
                 >
                   <span>&ldquo;{term.term}&rdquo;</span>
-                  <span className="font-mono text-[10px] text-amber-400/75 tabular-nums">
+                  <span className="font-mono text-[10px] text-[var(--amber-text)] tabular-nums">
                     [{term.start}:{term.end}]
                   </span>
                 </button>
@@ -287,14 +287,14 @@ export function AuditTab({
               type="button"
               onClick={() => setFilter(option)}
               aria-pressed={active}
-              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt ${
                 active
-                  ? "border-zinc-500 bg-zinc-800 text-zinc-100"
-                  : "border-zinc-800 bg-[#0D0D10] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                  ? "badge-cobalt"
+                  : "border-line bg-subtle text-muted hover:border-line-strong hover:text-ink"
               }`}
             >
               {option}{" "}
-              <span className="ml-0.5 font-mono text-[10px] text-zinc-500 tabular-nums">
+              <span className="ml-0.5 font-mono text-[10px] opacity-75 tabular-nums">
                 {counts[option]}
               </span>
             </button>
@@ -319,27 +319,27 @@ export function AuditTab({
 
           const badgeStyles =
             item.status === "Conflict"
-              ? "border-rose-500/35 bg-rose-500/10 text-rose-300"
+              ? "badge-rose"
               : item.status === "Confirmed"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+              ? "badge-emerald"
               : item.status === "Unclear"
-              ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
-              : "border-rose-500/30 bg-rose-500/10 text-rose-300";
+              ? "badge-amber"
+              : "badge-rose";
 
           return (
             <article
               key={item.id}
-              className={`rounded-lg border bg-[#0D0D10] p-3.5 transition-colors ${
+              className={`rounded-lg border bg-surface p-3.5 transition-colors ${
                 isActive
-                  ? "border-emerald-400/70 ring-1 ring-emerald-400/30"
+                  ? "border-[var(--emerald-line)] ring-1 ring-[var(--emerald-line)]"
                   : isConflict
-                  ? "border-rose-500/35"
-                  : "border-zinc-800/90"
+                  ? "border-[var(--rose-border)]"
+                  : "border-line"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-zinc-200">
+                  <span className="text-xs font-semibold text-ink">
                     {item.category}
                   </span>
 
@@ -351,7 +351,7 @@ export function AuditTab({
                       Conflict (Msg 1 vs Msg 2)
                     </span>
                   ) : isMsg2Resolved ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                    <span className="badge-emerald inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium">
                       <Sparkles className="h-3 w-3" aria-hidden="true" />
                       Resolved (Msg 2)
                     </span>
@@ -377,20 +377,20 @@ export function AuditTab({
                   <button
                     type="button"
                     onClick={() => onJumpToAudit(item.id, targetMsg)}
-                    className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-[#16161A] px-2 py-0.5 text-[11px] text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                    className="inline-flex items-center gap-1 rounded border border-line bg-elevated px-2 py-0.5 text-[11px] text-ink-2 transition-colors hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
                   >
-                    <LocateFixed className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                    <LocateFixed className="h-3 w-3 text-[var(--emerald-line)]" aria-hidden="true" />
                     {targetMsg === 2 ? "Locate Msg 2" : "Locate"}
                   </button>
                 )}
               </div>
 
-              <p className="mt-2 text-sm text-zinc-100">{item.summary}</p>
+              <p className="mt-2 text-sm text-ink">{item.summary}</p>
 
               {/* Conflict Comparison & Resolution Controls */}
               {isConflict && item.conflict_details && (
-                <div className="mt-2.5 space-y-2 rounded-md border border-rose-500/25 bg-[#111113] p-2.5">
-                  <p className="text-xs text-amber-200">
+                <div className="mt-2.5 space-y-2 rounded-md border border-[var(--rose-border)] bg-subtle p-2.5">
+                  <p className="text-xs font-medium text-[var(--amber-text)]">
                     {item.conflict_details.summary}
                   </p>
 
@@ -405,12 +405,12 @@ export function AuditTab({
                           "rose"
                         )
                       }
-                      className="flex flex-col items-start gap-1 rounded border border-zinc-800 bg-[#0D0D10] p-2 text-left text-xs transition-colors hover:border-zinc-600"
+                      className="flex flex-col items-start gap-1 rounded border border-line bg-surface p-2 text-left text-xs transition-colors hover:border-line-strong"
                     >
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-muted">
                         Msg 1 [{item.conflict_details.msg1_span.start}:{item.conflict_details.msg1_span.end}]
                       </span>
-                      <span className="font-mono text-[11px] text-zinc-200">
+                      <span className="font-mono text-[11px] text-ink">
                         &ldquo;{item.conflict_details.msg1_quote}&rdquo;
                       </span>
                     </button>
@@ -425,12 +425,12 @@ export function AuditTab({
                           "rose"
                         )
                       }
-                      className="flex flex-col items-start gap-1 rounded border border-rose-500/25 bg-[#0D0D10] p-2 text-left text-xs transition-colors hover:border-rose-400/60"
+                      className="flex flex-col items-start gap-1 rounded border border-[var(--rose-border)] bg-surface p-2 text-left text-xs transition-colors hover:border-line-strong"
                     >
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-rose-300">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--rose-text)]">
                         Msg 2 [{item.conflict_details.msg2_span.start}:{item.conflict_details.msg2_span.end}]
                       </span>
-                      <span className="font-mono text-[11px] text-zinc-200">
+                      <span className="font-mono text-[11px] text-ink">
                         &ldquo;{item.conflict_details.msg2_quote}&rdquo;
                       </span>
                     </button>
@@ -443,8 +443,8 @@ export function AuditTab({
                         onClick={() => onResolveConflict(item, "msg1")}
                         className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                           selectedChoice === "msg1"
-                            ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-200"
-                            : "border-zinc-700 bg-[#16161A] text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800"
+                            ? "badge-emerald"
+                            : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink"
                         }`}
                       >
                         Keep Msg 1
@@ -454,14 +454,14 @@ export function AuditTab({
                         onClick={() => onResolveConflict(item, "msg2")}
                         className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                           selectedChoice === "msg2"
-                            ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-200"
-                            : "border-zinc-700 bg-[#16161A] text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800"
+                            ? "badge-emerald"
+                            : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink"
                         }`}
                       >
                         Use Msg 2
                       </button>
                       {selectedChoice && (
-                        <span className="text-[11px] text-emerald-300">
+                        <span className="text-[11px] font-medium text-[var(--emerald-text)]">
                           Draft Brief updated ({selectedChoice === "msg1" ? "Msg 1" : "Msg 2"})
                         </span>
                       )}
@@ -474,12 +474,12 @@ export function AuditTab({
                 <button
                   type="button"
                   onClick={() => canJump && onJumpToAudit(item.id, targetMsg)}
-                  className="mt-2.5 flex w-full items-start justify-between gap-2 rounded-md border border-zinc-800 bg-[#111113] px-2.5 py-2 text-left text-xs text-zinc-300 transition-colors hover:border-zinc-700"
+                  className="mt-2.5 flex w-full items-start justify-between gap-2 rounded-md border border-line bg-subtle px-2.5 py-2 text-left text-xs text-ink-2 transition-colors hover:border-line-strong"
                 >
-                  <span className="font-mono text-[11px] leading-relaxed text-zinc-300">
+                  <span className="font-mono text-[11px] leading-relaxed text-ink">
                     &ldquo;{item.source_quote}&rdquo;
                   </span>
-                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] text-emerald-400 tabular-nums">
+                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] text-[var(--emerald-text)] tabular-nums">
                     <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                     {targetMsg === 2 ? "Msg 2 " : ""}
                     [{item.quote_span.start}:{item.quote_span.end}]
@@ -488,13 +488,13 @@ export function AuditTab({
               )}
 
               {!item.quote_verified && (
-                <div className="mt-2 inline-flex items-center gap-1.5 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-300">
+                <div className="badge-amber mt-2 inline-flex items-center gap-1.5 rounded border px-2 py-1 text-[11px]">
                   <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
                   Unverified quote blocked from Draft Brief
                 </div>
               )}
 
-              <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+              <p className="mt-2 text-xs leading-relaxed text-muted">
                 {item.risk_note}
               </p>
             </article>
@@ -502,7 +502,7 @@ export function AuditTab({
         })}
 
         {visibleItems.length === 0 && (
-          <div className="rounded-lg border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-500">
+          <div className="rounded-lg border border-dashed border-line p-6 text-center text-xs text-muted">
             No findings match the &ldquo;{filter}&rdquo; filter.
           </div>
         )}

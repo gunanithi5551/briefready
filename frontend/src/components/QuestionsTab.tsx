@@ -25,9 +25,9 @@ interface QuestionsTabProps {
 }
 
 const PRIORITY_STYLES: Record<QuestionPriority, string> = {
-  P1: "border-rose-500/35 bg-rose-500/10 text-rose-300",
-  P2: "border-amber-500/35 bg-amber-500/10 text-amber-300",
-  P3: "border-zinc-700 bg-zinc-800/80 text-zinc-300",
+  P1: "badge-rose",
+  P2: "badge-amber",
+  P3: "border-line bg-elevated text-ink-2",
 };
 
 const PRIORITY_LABELS: Record<QuestionPriority, string> = {
@@ -76,14 +76,14 @@ export function QuestionsTab({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-muted">
           Short, prioritized questions ready to send. Edit priority, wording, or order before copying.
         </p>
         <button
           type="button"
           onClick={onResetToExtracted}
           disabled={!hasEdits}
-          className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-[#0D0D10] px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-md border border-line bg-subtle px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
         >
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
           Reset to Extracted
@@ -103,15 +103,15 @@ export function QuestionsTab({
               key={q.id}
               className={`rounded-lg border p-3 transition-colors ${
                 isResolved
-                  ? "border-emerald-500/30 bg-emerald-500/5"
-                  : "border-zinc-800/90 bg-[#0D0D10]"
+                  ? "border-[var(--emerald-border)] bg-[var(--emerald-bg)]"
+                  : "border-line bg-subtle"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   {isResolved && (
                     <span
-                      className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300"
+                      className="badge-emerald inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
                       title="Answered in Message 2"
                     >
                       <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
@@ -135,7 +135,7 @@ export function QuestionsTab({
                     }`}
                   >
                     {(["P1", "P2", "P3"] as QuestionPriority[]).map((p) => (
-                      <option key={p} value={p} className="bg-[#111113] text-zinc-100">
+                      <option key={p} value={p} className="bg-surface text-ink">
                         {PRIORITY_LABELS[p]}
                       </option>
                     ))}
@@ -150,7 +150,7 @@ export function QuestionsTab({
                       copy[idx] = { ...q, category: e.target.value };
                       onUpdateQuestions(copy);
                     }}
-                    className="w-36 rounded border border-zinc-800 bg-[#111113] px-2 py-0.5 text-xs text-zinc-300 focus:border-zinc-500 focus:outline-none"
+                    className="w-36 rounded border border-line bg-surface px-2 py-0.5 text-xs text-ink-2 focus:border-cobalt focus:outline-none"
                   />
                 </div>
 
@@ -159,10 +159,10 @@ export function QuestionsTab({
                     <button
                       type="button"
                       onClick={() => onJumpToAudit(q.linked_audit_id!)}
-                      className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-[#16161A] px-2 py-0.5 text-[11px] text-zinc-300 hover:border-zinc-600 hover:text-zinc-100"
+                      className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2 py-0.5 text-[11px] text-ink-2 hover:border-line-strong hover:text-ink"
                       title="Locate linked evidence in original request"
                     >
-                      <LocateFixed className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                      <LocateFixed className="h-3 w-3 text-[var(--emerald-line)]" aria-hidden="true" />
                       Evidence
                     </button>
                   )}
@@ -172,7 +172,7 @@ export function QuestionsTab({
                     aria-label={`Move question ${idx + 1} up`}
                     disabled={idx === 0}
                     onClick={() => moveQuestion(idx, -1)}
-                    className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-30"
+                    className="rounded p-1 text-muted hover:bg-elevated hover:text-ink disabled:opacity-30"
                   >
                     <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -181,7 +181,7 @@ export function QuestionsTab({
                     aria-label={`Move question ${idx + 1} down`}
                     disabled={idx === questions.length - 1}
                     onClick={() => moveQuestion(idx, 1)}
-                    className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-30"
+                    className="rounded p-1 text-muted hover:bg-elevated hover:text-ink disabled:opacity-30"
                   >
                     <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -191,7 +191,7 @@ export function QuestionsTab({
                     onClick={() =>
                       onUpdateQuestions(questions.filter((_, i) => i !== idx))
                     }
-                    className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-rose-400"
+                    className="rounded p-1 text-muted hover:bg-elevated hover:text-[var(--rose-text)]"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -207,8 +207,8 @@ export function QuestionsTab({
                   copy[idx] = { ...q, question: e.target.value };
                   onUpdateQuestions(copy);
                 }}
-                className={`mt-2 w-full resize-y rounded-md border border-zinc-800 bg-[#111113] px-2.5 py-1.5 text-xs leading-relaxed focus:border-zinc-500 focus:outline-none ${
-                  isResolved ? "text-zinc-400 line-through" : "text-zinc-100"
+                className={`mt-2 w-full resize-y rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs leading-relaxed focus:border-cobalt focus:outline-none ${
+                  isResolved ? "text-muted line-through" : "text-ink"
                 }`}
               />
 
@@ -225,14 +225,14 @@ export function QuestionsTab({
                       "emerald"
                     )
                   }
-                  className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-md border border-emerald-500/30 bg-[#111113] px-2.5 py-1 text-left text-[11px] text-emerald-300 transition-colors hover:border-emerald-400/60 disabled:cursor-default"
+                  className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-md border border-[var(--emerald-border)] bg-surface px-2.5 py-1 text-left text-[11px] text-[var(--emerald-text)] transition-colors hover:border-line-strong disabled:cursor-default"
                 >
                   <span className="shrink-0 font-semibold">Answered in Msg 2:</span>
-                  <span className="truncate font-mono text-zinc-300">
+                  <span className="truncate font-mono text-ink-2">
                     &ldquo;{q.resolved_by_quote}&rdquo;
                   </span>
                   {hasResolvedSpan && (
-                    <span className="shrink-0 font-mono text-[10px] text-emerald-400 tabular-nums">
+                    <span className="shrink-0 font-mono text-[10px] text-[var(--emerald-text)] tabular-nums">
                       [{q.resolved_span![0]}:{q.resolved_span![1]}]
                     </span>
                   )}
@@ -244,13 +244,13 @@ export function QuestionsTab({
       </div>
 
       {/* Add new question */}
-      <div className="space-y-2 rounded-lg border border-dashed border-zinc-800 bg-[#0D0D10] p-3">
+      <div className="space-y-2 rounded-lg border border-dashed border-line-strong bg-subtle p-3">
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="New question priority"
             value={newPriority}
             onChange={(e) => setNewPriority(e.target.value as QuestionPriority)}
-            className="rounded-md border border-zinc-700 bg-[#111113] px-2 py-1 text-xs text-zinc-200 focus:border-zinc-500 focus:outline-none"
+            className="rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink focus:border-cobalt focus:outline-none"
           >
             <option value="P1">P1 Blocker</option>
             <option value="P2">P2 Clarify</option>
@@ -263,7 +263,7 @@ export function QuestionsTab({
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value)}
             placeholder="Category"
-            className="w-36 rounded-md border border-zinc-800 bg-[#111113] px-2.5 py-1 text-xs text-zinc-200 focus:border-zinc-500 focus:outline-none"
+            className="w-36 rounded-md border border-line bg-surface px-2.5 py-1 text-xs text-ink focus:border-cobalt focus:outline-none"
           />
         </div>
 
@@ -281,12 +281,12 @@ export function QuestionsTab({
               }
             }}
             placeholder="Add a custom client question…"
-            className="min-w-0 flex-1 rounded-md border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+            className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-muted focus:border-cobalt focus:outline-none"
           />
           <button
             type="button"
             onClick={handleAdd}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-[#16161A] px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:border-line-strong hover:text-ink"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add Question

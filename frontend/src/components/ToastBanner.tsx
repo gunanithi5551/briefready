@@ -35,15 +35,15 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
           onBlur={() => setPaused(false)}
-          className="pointer-events-auto flex items-center gap-2.5 rounded-lg border border-emerald-500/40 bg-[#111113]/95 px-3.5 py-2.5 text-xs font-medium text-zinc-100 shadow-xl backdrop-blur-md"
+          className="pointer-events-auto flex items-center gap-2.5 rounded-lg border border-[var(--emerald-border)] bg-surface px-3.5 py-2.5 text-xs font-medium text-ink shadow-xl backdrop-blur-md"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--emerald-line)]" aria-hidden="true" />
           <span>{toast.text}</span>
           <button
             type="button"
             onClick={onDismiss}
             aria-label="Close notification"
-            className="ml-1 rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            className="ml-1 rounded p-0.5 text-muted hover:bg-elevated hover:text-ink"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

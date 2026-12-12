@@ -230,22 +230,22 @@ export function EvidencePane({
   return (
     <section
       aria-label="Original request and evidence highlighter"
-      className="flex min-w-0 flex-col rounded-xl border border-zinc-800 bg-[#111113]"
+      className="surface-card flex min-w-0 flex-col rounded-xl"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div className="flex items-center gap-2">
-          <h1 className="text-sm font-semibold tracking-tight text-zinc-100">
+          <h2 className="text-sm font-semibold tracking-tight text-ink">
             {showEvidenceView
               ? replyAnalysis
                 ? "Client Thread · Evidence View"
                 : "Original Request · Evidence View"
               : "Raw Client Request"}
-          </h1>
+          </h2>
           <span
             className={`font-mono text-[11px] tabular-nums ${
               !showEvidenceView && displayedCharCount > 15000
-                ? "font-semibold text-rose-400"
-                : "text-zinc-500"
+                ? "font-semibold text-[var(--rose-text)]"
+                : "text-muted"
             }`}
           >
             {displayedCharCount.toLocaleString()} / 15,000
@@ -259,16 +259,16 @@ export function EvidencePane({
               onClick={() => onToggleReplyDrawer(!isReplyDrawerOpen)}
               className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                 isReplyDrawerOpen
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                  : "border-zinc-700/80 bg-[#16161A] text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800"
+                  ? "badge-emerald"
+                  : "border-line bg-elevated text-ink-2 hover:border-line-strong hover:text-ink"
               }`}
             >
-              <MessageSquarePlus className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              <MessageSquarePlus className="h-3.5 w-3.5 text-[var(--emerald-line)]" aria-hidden="true" />
               {replyAnalysis ? "Client Reply (Msg 2)" : "+ Paste Client Reply (Msg 2)"}
               {isReplyDrawerOpen ? (
-                <ChevronUp className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                <ChevronUp className="h-3 w-3 text-muted" aria-hidden="true" />
               ) : (
-                <ChevronDown className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                <ChevronDown className="h-3 w-3 text-muted" aria-hidden="true" />
               )}
             </button>
           )}
@@ -277,7 +277,7 @@ export function EvidencePane({
               type="button"
               disabled={isAnalyzingReply}
               onClick={onLoadSampleReply}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 transition-colors hover:border-emerald-400/60 hover:bg-emerald-500/20 disabled:opacity-50"
+              className="badge-emerald inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors hover:opacity-90 disabled:opacity-50"
             >
               <Sparkles className="h-3 w-3" aria-hidden="true" />
               {isAnalyzingReply ? "Merging…" : "Load Matching Sample Reply"}
@@ -287,9 +287,9 @@ export function EvidencePane({
             <button
               type="button"
               onClick={() => onToggleEdit(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700/80 bg-[#16161A] px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-600 hover:bg-zinc-800"
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-elevated px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
             >
-              <PencilLine className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+              <PencilLine className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
               Edit Input
             </button>
           )}
@@ -297,7 +297,7 @@ export function EvidencePane({
             <button
               type="button"
               onClick={() => onToggleEdit(false)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-transparent px-2.5 py-1 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:bg-zinc-900"
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-transparent px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-line-strong hover:bg-elevated"
             >
               Back to Evidence
             </button>
@@ -306,7 +306,7 @@ export function EvidencePane({
             <button
               type="button"
               onClick={onResetWorkspace}
-              className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-transparent px-2.5 py-1 text-xs text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-200"
+              className="inline-flex items-center gap-1 rounded-md border border-line bg-transparent px-2.5 py-1 text-xs text-muted transition-colors hover:border-line-strong hover:text-ink"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
               Reset
@@ -341,9 +341,9 @@ export function EvidencePane({
           !(projectType === "auto" && analysis?.active_project_type);
 
         return (
-          <div className="border-b border-zinc-800/80 bg-[#0D0D10] px-4 py-2.5">
+          <div className="border-b border-line bg-subtle px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Project type template">
-              <span className="mr-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+              <span className="mr-1 text-[10px] font-medium uppercase tracking-wider text-muted">
                 Profile
               </span>
               {PROJECT_TYPE_OPTIONS.map((option) => {
@@ -356,10 +356,10 @@ export function EvidencePane({
                     aria-checked={isSelected}
                     disabled={isLoading || isAnalyzingReply}
                     onClick={() => onProjectTypeChange(option.id)}
-                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50 ${
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt disabled:opacity-50 ${
                       isSelected
-                        ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-200"
-                        : "border-zinc-800 bg-[#111113] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                        ? "badge-cobalt"
+                        : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink"
                     }`}
                   >
                     {option.label}
@@ -367,7 +367,7 @@ export function EvidencePane({
                       isSelected &&
                       showEvidenceView &&
                       detectedLabel && (
-                        <span className="ml-1 text-[10px] text-emerald-300/80">
+                        <span className="ml-1 text-[10px] opacity-80">
                           · {detectedLabel}
                         </span>
                       )}
@@ -377,7 +377,7 @@ export function EvidencePane({
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2">
               <p
-                className="truncate text-[11px] text-zinc-400"
+                className="truncate text-[11px] text-muted"
                 title={hintText}
               >
                 {hintText}
@@ -387,7 +387,7 @@ export function EvidencePane({
                   type="button"
                   disabled={isLoading}
                   onClick={() => onReanalyzeWithProfile?.(projectType)}
-                  className="shrink-0 rounded border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300 transition-colors hover:border-emerald-400/60 hover:bg-emerald-500/20 disabled:opacity-50"
+                  className="badge-emerald shrink-0 rounded border px-2 py-0.5 text-[10px] font-medium transition-colors hover:opacity-90 disabled:opacity-50"
                 >
                   Re-analyze
                 </button>
@@ -401,21 +401,21 @@ export function EvidencePane({
       {showEvidenceView && analysis && isReplyDrawerOpen && (
         <form
           onSubmit={handleReplySubmit}
-          className="border-b border-zinc-800/90 bg-[#0D0D10] p-3.5"
+          className="border-b border-line bg-subtle p-3.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <label
                 htmlFor="client-reply-input"
-                className="text-xs font-semibold text-zinc-200"
+                className="text-xs font-semibold text-ink"
               >
                 Client Reply (Message 2)
               </label>
               <span
                 className={`font-mono text-[11px] tabular-nums ${
                   replyCharCount > 15000
-                    ? "font-semibold text-rose-400"
-                    : "text-zinc-500"
+                    ? "font-semibold text-[var(--rose-text)]"
+                    : "text-muted"
                 }`}
               >
                 {replyCharCount.toLocaleString()} / 15,000
@@ -427,7 +427,7 @@ export function EvidencePane({
                 type="button"
                 disabled={isAnalyzingReply}
                 onClick={onLoadSampleReply}
-                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 transition-colors hover:border-emerald-400/60 hover:bg-emerald-500/20 disabled:opacity-50"
+                className="badge-emerald inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-90 disabled:opacity-50"
               >
                 <Sparkles className="h-3 w-3" aria-hidden="true" />
                 Load Matching Sample Reply
@@ -444,14 +444,14 @@ export function EvidencePane({
             placeholder="Paste the client's follow-up email or Slack reply answering open questions or changing scope…"
             aria-invalid={replyValidationError || replyCharCount > 15000 ? "true" : "false"}
             aria-describedby={replyValidationError ? "client-reply-error" : undefined}
-            className="pane-scroll mt-2 w-full resize-y rounded-lg border border-zinc-800 bg-[#09090B] p-3 text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+            className="pane-scroll mt-2 w-full resize-y rounded-lg border border-line bg-surface p-3 text-xs leading-relaxed text-ink placeholder:text-muted focus:border-cobalt focus:outline-none"
           />
 
           {replyValidationError && (
             <p
               id="client-reply-error"
               role="alert"
-              className="mt-2 flex items-center gap-1.5 text-xs text-rose-400"
+              className="mt-2 flex items-center gap-1.5 text-xs text-[var(--rose-text)]"
             >
               <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {replyValidationError}
@@ -459,9 +459,9 @@ export function EvidencePane({
           )}
 
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
               <CornerDownLeft className="h-3 w-3" aria-hidden="true" />
-              <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 font-mono text-[10px] text-zinc-300">
+              <kbd className="rounded border border-line bg-surface px-1 py-0.5 font-mono text-[10px] text-ink-2">
                 Ctrl+Enter
               </kbd>{" "}
               to analyze &amp; merge
@@ -471,14 +471,14 @@ export function EvidencePane({
               <button
                 type="button"
                 onClick={() => onToggleReplyDrawer(false)}
-                className="rounded-md border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs text-muted hover:border-line-strong hover:text-ink"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isAnalyzingReply}
-                className="inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md bg-cobalt px-3 py-1.5 text-xs font-semibold text-cobalt-fg transition-colors hover:bg-cobalt-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt disabled:opacity-50"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 {isAnalyzingReply ? "Merging Reply…" : "Analyze & Merge Reply"}
@@ -495,7 +495,7 @@ export function EvidencePane({
             <div
               role="tablist"
               aria-label="Message thread switcher"
-              className="flex items-center gap-1.5 border-b border-zinc-800/80 bg-[#0D0D10] px-4 py-2"
+              className="flex items-center gap-1.5 border-b border-line bg-subtle px-4 py-2"
             >
               <button
                 type="button"
@@ -504,8 +504,8 @@ export function EvidencePane({
                 onClick={() => onActiveMessageChange(1)}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                   displayedMessageNum === 1
-                    ? "border-zinc-600 bg-zinc-800 text-zinc-100"
-                    : "border-zinc-800 bg-transparent text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                    ? "border-line-strong bg-surface text-ink shadow-sm"
+                    : "border-transparent bg-transparent text-muted hover:border-line hover:text-ink"
                 }`}
               >
                 Message 1 (Original)
@@ -517,45 +517,45 @@ export function EvidencePane({
                 onClick={() => onActiveMessageChange(2)}
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                   displayedMessageNum === 2
-                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-                    : "border-zinc-800 bg-transparent text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                    ? "badge-emerald shadow-sm"
+                    : "border-transparent bg-transparent text-muted hover:border-line hover:text-ink"
                 }`}
               >
                 <span>Message 2 (Client Reply)</span>
-                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300 tabular-nums">
+                <span className="badge-emerald rounded border px-1.5 py-0.5 font-mono text-[10px] tabular-nums">
                   Msg 2
                 </span>
               </button>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/60 bg-[#0D0D10] px-4 py-2 text-[11px] text-zinc-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle px-4 py-2 text-[11px] text-muted">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-sm bg-emerald-400/80 ring-1 ring-emerald-400/40" />
+                <span className="h-2 w-2 rounded-sm bg-[var(--emerald-line)]" />
                 Verified Quote
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-sm bg-amber-400/80 ring-1 ring-amber-400/40" />
+                <span className="h-2 w-2 rounded-sm bg-[var(--amber-line)]" />
                 Vague / Unclear
               </span>
               {replyAnalysis && (
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-sm bg-rose-400/80 ring-1 ring-rose-400/40" />
+                  <span className="h-2 w-2 rounded-sm bg-[var(--rose-line)]" />
                   Conflict
                 </span>
               )}
             </div>
-            <span className="text-zinc-500">
+            <span>
               Click any audit card or question to locate span
             </span>
           </div>
 
           <div
             ref={scrollContainerRef}
-            className="pane-scroll flex-1 overflow-y-auto px-4 py-4 lg:max-h-[calc(100dvh-230px)]"
+            className="pane-scroll flex-1 overflow-y-auto bg-surface px-4 py-4 lg:max-h-[calc(100dvh-230px)]"
           >
-            <div className="whitespace-pre-wrap break-words font-sans text-[14.5px] leading-relaxed text-zinc-200">
+            <div className="whitespace-pre-wrap break-words font-sans text-[14.5px] leading-relaxed text-ink">
               {activeSegments.map((seg) => {
                 const isVague = seg.vagueTerms.length > 0;
                 const isConflict = seg.conflictAuditIds.length > 0;
@@ -577,36 +577,38 @@ export function EvidencePane({
                   assignedFirstRef = true;
                 }
 
-                let colorClasses =
-                  "bg-emerald-500/15 text-emerald-100 underline decoration-emerald-400/75 decoration-2 underline-offset-4 hover:bg-emerald-500/25";
+                let colorClasses = "evidence-emerald";
                 if (isConflict) {
-                  colorClasses =
-                    "bg-rose-500/20 text-rose-100 underline decoration-rose-400/80 decoration-2 underline-offset-4 hover:bg-rose-500/30";
-                } else if (isVague) {
-                  colorClasses = isConfirmed
-                    ? "bg-amber-500/20 text-amber-100 underline decoration-emerald-400/80 decoration-2 underline-offset-4 hover:bg-amber-500/30"
-                    : "bg-amber-500/20 text-amber-100 underline decoration-amber-400/80 decoration-2 underline-offset-4 hover:bg-amber-500/30";
-                } else if (isUnclear && !isConfirmed) {
-                  colorClasses =
-                    "bg-amber-500/10 text-amber-100 underline decoration-amber-400/60 decoration-2 underline-offset-4 hover:bg-amber-500/20";
+                  colorClasses = "evidence-rose";
+                } else if (isVague || (isUnclear && !isConfirmed)) {
+                  colorClasses = "evidence-amber";
                 }
 
                 const pulseClass = active
                   ? isConflict
-                    ? "highlight-pulse-amber ring-1 ring-rose-400 bg-rose-500/35"
+                    ? "highlight-pulse-amber ring-2 ring-[var(--rose-line)]"
                     : isVague || (!isConfirmed && isUnclear)
-                    ? "highlight-pulse-amber ring-1 ring-amber-400 bg-amber-500/35"
-                    : "highlight-pulse-emerald ring-1 ring-emerald-400 bg-emerald-500/30"
+                    ? "highlight-pulse-amber ring-2 ring-[var(--amber-line)]"
+                    : "highlight-pulse-emerald ring-2 ring-[var(--emerald-line)]"
                   : "";
+
+                const tooltipText =
+                  seg.vagueTerms[0]?.why_risky ??
+                  (isConflict
+                    ? "Conflicting requirement — click to inspect"
+                    : isConfirmed
+                    ? "Verified verbatim requirement — click to inspect"
+                    : "Unclear requirement — click to inspect");
 
                 return (
                   <button
                     key={seg.key}
                     ref={attachRef ? firstMatchRef : undefined}
                     type="button"
+                    title={tooltipText}
                     onClick={() => handleSegmentClick(seg)}
                     data-evidence-active={active ? "true" : "false"}
-                    className={`inline appearance-none rounded-sm px-1 py-0 text-left align-baseline font-inherit leading-inherit [box-decoration-break:clone] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${colorClasses} ${pulseClass}`}
+                    className={`inline appearance-none rounded-sm px-1 py-0 text-left align-baseline font-inherit leading-inherit [box-decoration-break:clone] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt ${colorClasses} ${pulseClass}`}
                   >
                     {seg.text}
                   </button>
@@ -616,7 +618,7 @@ export function EvidencePane({
           </div>
 
           {inspectedHint && (
-            <div className="border-t border-zinc-800/90 bg-[#0D0D10] px-4 py-2.5 text-xs text-zinc-300">
+            <div className="border-t border-line bg-elevated px-4 py-2.5 text-xs text-ink-2">
               {inspectedHint}
             </div>
           )}
@@ -636,13 +638,13 @@ export function EvidencePane({
               placeholder="Paste a raw client email, Slack thread, or quick one-liner here (or pick a Sample above)…"
               aria-invalid={validationError || rawCharCount > 15000 ? "true" : "false"}
               aria-describedby={validationError ? "raw-request-error" : undefined}
-              className="pane-scroll h-full min-h-[280px] w-full resize-y rounded-lg border border-zinc-800 bg-[#09090B] p-3.5 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none lg:min-h-[calc(100dvh-310px)]"
+              className="pane-scroll h-full min-h-[280px] w-full resize-y rounded-lg border border-line bg-subtle p-3.5 text-sm leading-relaxed text-ink placeholder:text-muted focus:border-cobalt focus:outline-none lg:min-h-[calc(100dvh-310px)]"
             />
             {validationError && (
               <p
                 id="raw-request-error"
                 role="alert"
-                className="mt-2 flex items-center gap-1.5 text-xs text-rose-400"
+                className="mt-2 flex items-center gap-1.5 text-xs text-[var(--rose-text)]"
               >
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {validationError}
@@ -650,16 +652,16 @@ export function EvidencePane({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/90 bg-[#0D0D10] px-4 py-3">
-            <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-line bg-subtle px-4 py-3">
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted">
               <CornerDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Press <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">Ctrl+Enter</kbd> or <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">⌘+Enter</kbd>
+              Press <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-2">Ctrl+Enter</kbd> or <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-2">⌘+Enter</kbd>
             </span>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-cobalt px-4 py-2 text-xs font-semibold text-cobalt-fg transition-colors hover:bg-cobalt-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               {isLoading ? "Auditing Scope…" : "Analyze Request"}

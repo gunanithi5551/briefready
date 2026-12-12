@@ -4,9 +4,18 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: "#09090B",
-        surface: "#111113",
-        elevated: "#16161A",
+        canvas: "var(--bg-canvas)",
+        surface: "var(--bg-surface)",
+        elevated: "var(--bg-elevated)",
+        subtle: "var(--bg-subtle)",
+        ink: "var(--text-primary)",
+        "ink-2": "var(--text-secondary)",
+        muted: "var(--text-muted)",
+        line: "var(--border-subtle)",
+        "line-strong": "var(--border-strong)",
+        cobalt: "var(--accent-primary)",
+        "cobalt-hover": "var(--accent-primary-hover)",
+        "cobalt-fg": "var(--accent-primary-fg)",
       },
       fontFamily: {
         sans: [
