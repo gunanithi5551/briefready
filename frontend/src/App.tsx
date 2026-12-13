@@ -551,12 +551,16 @@ export default function App() {
     showToast(`Exported ${filename}`);
   };
 
-  const handleDownloadSignOffPdf = () => {
+  const handleDownloadSignOffPdf = (signatures?: {
+    clientName?: string;
+    freelancerName?: string;
+    approvalDate?: string;
+  }) => {
     if (!signOffPackData || pdfLockRef.current || isDownloadingPdf) return;
     pdfLockRef.current = true;
     setIsDownloadingPdf(true);
     try {
-      const filename = exportSignOffPdf(signOffPackData);
+      const filename = exportSignOffPdf(signOffPackData, signatures);
       showToast(`Downloaded ${filename}`);
     } finally {
       window.setTimeout(() => {
@@ -582,6 +586,15 @@ export default function App() {
   const handleUpdateChecklist = (checklist: ChecklistItem[]) => {
     if (!editable) return;
     persistEditable({ ...editable, checklist });
+  };
+
+  const handleToggleChecklistItem = (itemId: string) => {
+    if (!editable) return;
+    handleUpdateChecklist(
+      editable.checklist.map((item) =>
+        item.id === itemId ? { ...item, checked: !item.checked } : item
+      )
+    );
   };
 
   const handleUpdateQuestions = (client_questions: ClientQuestion[]) => {
@@ -1071,6 +1084,7 @@ export default function App() {
         data={signOffPackData}
         analysis={analysis}
         isDownloadingPdf={isDownloadingPdf}
+        onToggleChecklistItem={handleToggleChecklistItem}
         onClose={() => setIsSignOffOpen(false)}
         onDownloadPdf={handleDownloadSignOffPdf}
       />

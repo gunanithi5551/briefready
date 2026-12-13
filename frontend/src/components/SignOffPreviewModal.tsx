@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
-  CheckSquare,
   Download,
   FileCheck2,
   RotateCw,
   ShieldAlert,
-  Square,
   X,
 } from "lucide-react";
 import type {
@@ -15,7 +13,10 @@ import type {
   Category,
   QuestionPriority,
 } from "../types/briefready";
-import type { SignOffPackData } from "../utils/exportSignOffPdf";
+import type {
+  SignOffPackData,
+  SignOffSignatures,
+} from "../utils/exportSignOffPdf";
 
 export type SignOffCardFace = "front" | "back";
 
@@ -30,14 +31,23 @@ const CORE_CATEGORIES: Category[] = [
 
 interface SignOffFrontCardProps {
   data: SignOffPackData;
+  onToggleChecklistItem?: (id: string) => void;
+  signatures?: SignOffSignatures;
+  onSignaturesChange?: (next: SignOffSignatures) => void;
 }
 
-export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
+export function SignOffFrontCard({
+  data,
+  onToggleChecklistItem,
+  signatures,
+  onSignaturesChange,
+}: SignOffFrontCardProps) {
   const priorities: QuestionPriority[] = ["P1", "P2", "P3"];
   const totalOpenQuestions = priorities.reduce(
     (sum, p) => sum + data.openQuestionsByPriority[p].length,
     0
   );
+  const checkedCount = data.checklist.filter((item) => item.checked).length;
 
   return (
     <div className="space-y-4 rounded-xl border border-line bg-surface p-4 sm:p-5">
@@ -154,22 +164,33 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
       {/* 3. Deliverables Checklist */}
       <section className="space-y-2">
         <h3 className="border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-ink-2">
-          3. Deliverables Checklist ({data.checklist.length})
+          3. Deliverables Checklist ({checkedCount}/{data.checklist.length})
         </h3>
         <ul className="space-y-1 text-xs text-ink-2">
           {data.checklist.map((item) => (
-            <li key={item.id} className="flex items-center gap-2">
-              {item.checked ? (
-                <CheckSquare className="h-3.5 w-3.5 shrink-0 text-[var(--emerald-line)]" aria-hidden="true" />
-              ) : (
-                <Square className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
-              )}
-              <span className={item.checked ? "text-muted line-through" : "text-ink"}>
-                {item.text}
-              </span>
-              <span className="font-mono text-[10px] text-muted">
-                ({item.status})
-              </span>
+            <li key={item.id}>
+              <label
+                onClick={(e) => e.stopPropagation()}
+                className="flex cursor-pointer select-none items-center gap-2.5 rounded-md px-1.5 py-1 transition-colors hover:bg-subtle"
+              >
+                <input
+                  type="checkbox"
+                  checked={item.checked}
+                  onChange={() => onToggleChecklistItem?.(item.id)}
+                  onClick={(e) => e.stopPropagation()}
+                  className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-line accent-[var(--accent-primary)]"
+                />
+                <span
+                  className={
+                    item.checked ? "text-muted line-through" : "text-ink"
+                  }
+                >
+                  {item.text}
+                </span>
+                <span className="ml-auto shrink-0 font-mono text-[10px] text-muted">
+                  ({item.status})
+                </span>
+              </label>
             </li>
           ))}
         </ul>
@@ -210,7 +231,7 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
       </section>
 
       {/* 5. Approval & Sign-Off Block */}
-      <section className="space-y-2">
+      <section className="space-y-2.5">
         <h3 className="border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-ink-2">
           5. Client Approval &amp; Sign-Off Block
         </h3>
@@ -218,10 +239,63 @@ export function SignOffFrontCard({ data }: SignOffFrontCardProps) {
           Scope Lock: Only confirmed deliverables in Section 1 and Section 3 are committed.
           Any item marked &ldquo;To be confirmed&rdquo; requires written confirmation before execution.
         </p>
-        <div className="grid gap-3 pt-1 text-[11px] text-muted sm:grid-cols-3">
-          <div className="border-t border-line-strong pt-1">Client Name &amp; Signature</div>
-          <div className="border-t border-line-strong pt-1">Freelancer / Agency</div>
-          <div className="border-t border-line-strong pt-1">Approval Date</div>
+        <div className="grid gap-4 pt-2 sm:grid-cols-3">
+          <div className="space-y-1">
+            <input
+              type="text"
+              aria-label="Client Name and Signature"
+              placeholder="Type name (optional)"
+              value={signatures?.clientName ?? ""}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              onChange={(e) =>
+                onSignaturesChange?.({
+                  ...signatures,
+                  clientName: e.target.value,
+                })
+              }
+              className="w-full border-b border-line-strong bg-transparent pb-1 text-xs font-medium text-ink placeholder:text-muted/65 focus:border-cobalt focus:outline-none"
+            />
+            <p className="text-[11px] text-muted">Client Name &amp; Signature</p>
+          </div>
+
+          <div className="space-y-1">
+            <input
+              type="text"
+              aria-label="Freelancer or Agency"
+              placeholder="Type name (optional)"
+              value={signatures?.freelancerName ?? ""}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              onChange={(e) =>
+                onSignaturesChange?.({
+                  ...signatures,
+                  freelancerName: e.target.value,
+                })
+              }
+              className="w-full border-b border-line-strong bg-transparent pb-1 text-xs font-medium text-ink placeholder:text-muted/65 focus:border-cobalt focus:outline-none"
+            />
+            <p className="text-[11px] text-muted">Freelancer / Agency</p>
+          </div>
+
+          <div className="space-y-1">
+            <input
+              type="text"
+              aria-label="Approval Date"
+              placeholder="YYYY-MM-DD (optional)"
+              value={signatures?.approvalDate ?? ""}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              onChange={(e) =>
+                onSignaturesChange?.({
+                  ...signatures,
+                  approvalDate: e.target.value,
+                })
+              }
+              className="w-full border-b border-line-strong bg-transparent pb-1 font-mono text-xs font-medium text-ink placeholder:text-muted/65 focus:border-cobalt focus:outline-none"
+            />
+            <p className="text-[11px] text-muted">Approval Date</p>
+          </div>
         </div>
       </section>
     </div>
@@ -357,8 +431,9 @@ interface SignOffPreviewModalProps {
   activeFace?: SignOffCardFace;
   isDownloadingPdf?: boolean;
   onFaceChange?: (face: SignOffCardFace) => void;
+  onToggleChecklistItem?: (id: string) => void;
   onClose: () => void;
-  onDownloadPdf: () => void;
+  onDownloadPdf: (signatures?: SignOffSignatures) => void;
 }
 
 export function SignOffPreviewModal({
@@ -368,11 +443,17 @@ export function SignOffPreviewModal({
   activeFace: controlledFace,
   isDownloadingPdf = false,
   onFaceChange,
+  onToggleChecklistItem,
   onClose,
   onDownloadPdf,
 }: SignOffPreviewModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [internalFace, setInternalFace] = useState<SignOffCardFace>("front");
+  const [signatures, setSignatures] = useState<SignOffSignatures>(() => ({
+    clientName: "",
+    freelancerName: "",
+    approvalDate: new Date().toISOString().slice(0, 10),
+  }));
   const activeFace = controlledFace ?? internalFace;
 
   const setFace = (face: SignOffCardFace) => {
@@ -505,7 +586,7 @@ export function SignOffPreviewModal({
               <button
                 type="button"
                 disabled={isDownloadingPdf}
-                onClick={onDownloadPdf}
+                onClick={() => onDownloadPdf(signatures)}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-cobalt px-3 py-1.5 text-xs font-semibold text-cobalt-fg transition-colors hover:bg-cobalt-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -542,7 +623,12 @@ export function SignOffPreviewModal({
                     ? ({ inert: "" } as Record<string, string>)
                     : {})}
                 >
-                  <SignOffFrontCard data={data} />
+                  <SignOffFrontCard
+                    data={data}
+                    onToggleChecklistItem={onToggleChecklistItem}
+                    signatures={signatures}
+                    onSignaturesChange={setSignatures}
+                  />
                 </div>
 
                 <div

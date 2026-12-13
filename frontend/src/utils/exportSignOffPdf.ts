@@ -27,6 +27,12 @@ export interface SignOffContradictionEntry {
   localStatus: string | null;
 }
 
+export interface SignOffSignatures {
+  clientName?: string;
+  freelancerName?: string;
+  approvalDate?: string;
+}
+
 export interface SignOffPackData {
   projectTitle: string;
   slug: string;
@@ -355,7 +361,10 @@ export function buildSignOffPdfData(params: {
   };
 }
 
-export function exportSignOffPdf(data: SignOffPackData): string {
+export function exportSignOffPdf(
+  data: SignOffPackData,
+  signatures?: SignOffSignatures
+): string {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -665,6 +674,23 @@ export function exportSignOffPdf(data: SignOffPackData): string {
   doc.setDrawColor(156, 163, 175);
   doc.setLineWidth(0.35);
 
+  const clientSig = sanitizePdfText(signatures?.clientName ?? "");
+  const freelancerSig = sanitizePdfText(signatures?.freelancerName ?? "");
+  const dateSig = sanitizePdfText(signatures?.approvalDate ?? "");
+
+  if (clientSig) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(17, 24, 39);
+    doc.text(clientSig.slice(0, 48), margin, cursorY + 6);
+  }
+  if (freelancerSig) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(17, 24, 39);
+    doc.text(freelancerSig.slice(0, 48), margin + colWidth + 12, cursorY + 6);
+  }
+
   doc.line(margin, cursorY + 8, margin + colWidth, cursorY + 8);
   doc.line(
     margin + colWidth + 12,
@@ -683,6 +709,15 @@ export function exportSignOffPdf(data: SignOffPackData): string {
   );
 
   cursorY += 20;
+  if (dateSig) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(17, 24, 39);
+    doc.text(dateSig.slice(0, 28), margin, cursorY + 3.2);
+  }
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(75, 85, 99);
   doc.line(margin, cursorY + 5, margin + 65, cursorY + 5);
   doc.text("Approval Date", margin, cursorY + 9.5);
 
