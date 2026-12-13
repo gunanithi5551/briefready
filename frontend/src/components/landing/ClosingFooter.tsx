@@ -1,3 +1,4 @@
+import { preloadWorkspace } from "../../utils/preload";
 import { ArrowRight, ExternalLink, FileSearch, ShieldCheck } from "lucide-react";
 import { AgenticDrawBox } from "./AgenticDrawBox";
 
@@ -40,6 +41,8 @@ export function ClosingFooter({
             <button
               type="button"
               onClick={onExploreDemo}
+            onMouseEnter={preloadWorkspace}
+            onFocus={preloadWorkspace}
               className="inline-flex items-center gap-2 rounded-xl bg-cobalt px-5 py-2.5 text-sm font-semibold text-cobalt-fg shadow-sm transition-colors hover:bg-cobalt-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
             >
               <span>Explore Demo</span>
@@ -49,6 +52,8 @@ export function ClosingFooter({
             <button
               type="button"
               onClick={onOpenWorkspace}
+            onMouseEnter={preloadWorkspace}
+            onFocus={preloadWorkspace}
               className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-line-strong hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
             >
               <span>Open Workspace</span>
@@ -93,7 +98,7 @@ export function ClosingFooter({
                     e.preventDefault();
                     onNavigateSection("how-it-works");
                   }}
-                  className="hover:text-ink"
+                  className="inline-flex min-h-[24px] items-center hover:text-ink"
                 >
                   How It Works
                 </a>
@@ -106,7 +111,7 @@ export function ClosingFooter({
                     e.preventDefault();
                     onNavigateSection("scope-traps");
                   }}
-                  className="hover:text-ink"
+                  className="inline-flex min-h-[24px] items-center hover:text-ink"
                 >
                   8 Scope Traps
                 </a>
@@ -119,7 +124,7 @@ export function ClosingFooter({
                     e.preventDefault();
                     onNavigateSection("pipeline");
                   }}
-                  className="hover:text-ink"
+                  className="inline-flex min-h-[24px] items-center hover:text-ink"
                 >
                   4-Stage Pipeline
                 </a>
@@ -132,7 +137,7 @@ export function ClosingFooter({
                     e.preventDefault();
                     onNavigateSection("use-cases");
                   }}
-                  className="hover:text-ink"
+                  className="inline-flex min-h-[24px] items-center hover:text-ink"
                 >
                   Project Templates
                 </a>
@@ -161,7 +166,7 @@ export function ClosingFooter({
                 <button
                   type="button"
                   onClick={onOpenWorkspace}
-                  className="hover:text-cobalt"
+                  className="inline-flex min-h-[24px] items-center hover:text-cobalt"
                 >
                   Launch Clean Workspace -&gt;
                 </button>
@@ -170,7 +175,7 @@ export function ClosingFooter({
                 <button
                   type="button"
                   onClick={onExploreDemo}
-                  className="hover:text-cobalt"
+                  className="inline-flex min-h-[24px] items-center hover:text-cobalt"
                 >
                   Run Preloaded Demo -&gt;
                 </button>
@@ -180,7 +185,7 @@ export function ClosingFooter({
                   href="https://github.com/BriefReady/BriefReady"
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="inline-flex items-center gap-1 hover:text-cobalt"
+                  className="inline-flex min-h-[24px] items-center gap-1 hover:text-cobalt"
                 >
                   <span>GitHub Repository</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />

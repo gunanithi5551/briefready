@@ -96,3 +96,23 @@
 - [x] Replaced static checklist icons in [SignOffPreviewModal.tsx](frontend/src/components/SignOffPreviewModal.tsx) (`SignOffFrontCard`) with accessible `<input type="checkbox">` controls (`cursor-pointer`, `select-none`, `e.stopPropagation()`) wired two-way via `handleToggleChecklistItem` in [App.tsx](frontend/src/App.tsx) to shared Workspace `editable.checklist` state (`localStorage`) and PDF `[x]`/`[ ]` output
 - [x] Converted Section 5 (`Client Name & Signature`, `Freelancer / Agency`, `Approval Date`) into minimal border-bottom text inputs in [SignOffPreviewModal.tsx](frontend/src/components/SignOffPreviewModal.tsx) with `e.stopPropagation()` flip/close guards and optional signature printing above the signature lines in [exportSignOffPdf.ts](frontend/src/utils/exportSignOffPdf.ts) (`SignOffSignatures`)
 - [x] Verified `cd frontend; npx tsc --noEmit; npm run build` (`16.39s`, `index-BkvNBkPI.js 73.40 kB` gzip), live Chrome DevTools at `http://127.0.0.1:5173/workspace?demo=1` (checked 2 items `(2/4)`, typed `"Elena Vance"` & `"Northstar Studio"`, flipped `Front` <-> `Back` <-> `Front` preserving inputs/checks, downloaded `briefready-signoff-6-page-marketing-website-home-practice-a.pdf` `13263` bytes, verified two-way sync with Workspace `Editable Brief & Checklist 4` `(1/4)`, `0` console errors, `0` failed requests `>= 400`), and clean `git status --short` (`/backend`, Docker, Caddy, `vercel.json`, & `.env` untouched)
+
+## Phase 6.5 — Performance, Bundle & Core Web Vitals Optimization Audit
+- [x] Verified live Vercel production deployment (`dpl_5WNBYh8Ra2PEkVNkz5DdtZr4AHCk`, `READY`) and audited FastAPI cold-start imports + `llm_extractor.py` 3-model failover (`6.0s` per-model timeout, `18.0s` total budget, `HttpRetryOptions(attempts=1)`)
+- [x] Switched `jspdf` in [exportSignOffPdf.ts](frontend/src/utils/exportSignOffPdf.ts) to dynamic `await import("jspdf")`, extracted [WorkspacePage.tsx](frontend/src/pages/WorkspacePage.tsx) + lazy `SignOffPreviewModal` via `React.lazy()` + `<Suspense>`, added hover/focus preloading in [preload.ts](frontend/src/utils/preload.ts), and removed the eager `pdf` manual chunk in [vite.config.ts](frontend/vite.config.ts)
+- [x] Memoized `EvidencePane` & `EvidenceSegmentList` in [EvidencePane.tsx](frontend/src/components/EvidencePane.tsx) so typing in unrelated brief fields does not re-render the Message 1/2 highlight tree
+- [x] Applied Core Web Vitals, Accessibility, and SEO quick wins in [index.html](frontend/index.html) (`<meta name="description">`, inline SVG favicon), [PipelineShowcase.tsx](frontend/src/components/landing/PipelineShowcase.tsx) (4.5:1+ contrast), [ClosingFooter.tsx](frontend/src/components/landing/ClosingFooter.tsx) (24px+ tap targets), and [AgenticDrawBox.tsx](frontend/src/components/landing/AgenticDrawBox.tsx) (`aria-hidden="true"` on decorative cursor)
+- [x] Verified `backend\.venv\Scripts\python.exe -m pytest` (`29 passed in 1.08s`), `node --test frontend\tests\snapshotAndPdf.test.mjs` (`3 passed, 0 failed`), `npm run build` (`4.49s`), and live headless Edge CDP E2E (`/` Light/Dark, 3D flip, Pipeline, `Explore Demo` -> `/workspace?demo=1`, Msg 2 diff, dynamic `jspdf` PDF download, `<- Overview`, `0` console/network errors, `0` leaked pins in `/workspace`)
+
+| Metric / Audit | Before (Baseline) | After (Optimized) | Delta |
+| --- | --- | --- | --- |
+| Initial `/` JS (gzipped) | `276.59 kB` (`index` + `react` + `gsap` + `pdf`) | `117.44 kB` (`index` + `react` + `gsap`) | **`-159.15 kB` (-57.5%)** |
+| `jspdf` Chunk Loading | Eager (`129.05 kB` gzipped on `/`) | Dynamic on PDF click (`128.81 kB` gzipped) | **Deferred 100%** |
+| `WorkspacePage` Chunk | Bundled into `index` (`73.40 kB` gzip) | Lazy chunk (`28.75 kB` gzip) + hover preload | **Split & preloaded** |
+| Lighthouse `/` Performance | `84` (LCP `3.0s`, FCP `1.6s`, SI `5.3s`) | `93` (LCP `1.4s`, FCP `1.4s`, SI `1.6s`) | **`+9` pts (`-1.6s` LCP)** |
+| Lighthouse `/` Unused JS | `148 KiB` wasted (`0` score) | `0 KiB` flagged (`100` score) | **`-148 KiB`** |
+| Lighthouse `/` Accessibility / BP / SEO | `93` / `100` / `82` | `96` / `100` / `91` | **`+3` A11y / `+9` SEO** |
+| Lighthouse `/workspace` Scores | Perf `100` · A11y `100` · BP `100` · SEO `82` | Perf `97` · A11y `100` · BP `96`* · SEO `91` | **CLS `0` · A11y `100`** |
+| Backend `pytest` Suite | `29 passed` (`1.17s`) | `29 passed` (`1.08s`) | **100% green** |
+
+*Note: `/workspace` Lighthouse was captured prior to the inline SVG favicon fix; `/` re-run confirmed Best Practices `100` with zero 404s.*

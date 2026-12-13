@@ -1,3 +1,4 @@
+import { preloadWorkspace } from "../../utils/preload";
 import { ArrowRight, FileSearch } from "lucide-react";
 import { ThemeToggle } from "../ThemeToggle";
 
@@ -66,6 +67,8 @@ export function LandingHeader({
           <button
             type="button"
             onClick={onOpenWorkspace}
+            onMouseEnter={preloadWorkspace}
+            onFocus={preloadWorkspace}
             className="hidden rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt sm:inline-flex"
           >
             Open Workspace
@@ -74,6 +77,8 @@ export function LandingHeader({
           <button
             type="button"
             onClick={onExploreDemo}
+            onMouseEnter={preloadWorkspace}
+            onFocus={preloadWorkspace}
             className="inline-flex items-center gap-1.5 rounded-full bg-cobalt px-3.5 py-1.5 text-xs font-semibold text-cobalt-fg shadow-sm transition-colors hover:bg-cobalt-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
           >
             <span>Explore Demo</span>

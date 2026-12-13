@@ -481,6 +481,7 @@ export function AgenticDrawBox({
         {/* Active Labeled Agent Cursor */}
         <div
           ref={cursorRef}
+          aria-hidden="true"
           className="pointer-events-none absolute left-0 top-0 z-40 opacity-0 will-change-transform"
         >
           <div className="flex -translate-x-0.5 -translate-y-0.5 items-start gap-1">

@@ -278,7 +278,7 @@ export function PipelineShowcase() {
                   <li
                     key={item.label}
                     className={`flex items-center gap-2.5 text-xs transition-opacity duration-300 ${
-                      done ? "text-ink opacity-100" : "text-muted opacity-65"
+                      done ? "text-ink opacity-100" : "text-muted"
                     }`}
                   >
                     {done ? (
@@ -537,7 +537,7 @@ export function PipelineShowcase() {
                       : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink"
                   }`}
                 >
-                  <span className="opacity-80">{item.stepNum}</span>
+                  <span className={selected ? "opacity-90" : "text-ink-2"}>{item.stepNum}</span>
                   <span>{item.label}</span>
                 </button>
               );

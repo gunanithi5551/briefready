@@ -1,3 +1,4 @@
+import { preloadWorkspace } from "../../utils/preload";
 import { useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -232,6 +233,8 @@ export function UseCasesAndTrail({ onAuditUseCase }: UseCasesAndTrailProps) {
               <button
                 type="button"
                 onClick={() => onAuditUseCase(tpl.slug)}
+            onMouseEnter={preloadWorkspace}
+            onFocus={preloadWorkspace}
                 className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-cobalt transition-colors hover:text-cobalt-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
               >
                 <span>Audit this type</span>

@@ -1,4 +1,3 @@
-import { jsPDF } from "jspdf";
 import { getProjectTypeOption } from "../data/projectTypes";
 import type {
   AnalyzeReplyResponse,
@@ -361,10 +360,11 @@ export function buildSignOffPdfData(params: {
   };
 }
 
-export function exportSignOffPdf(
+export async function exportSignOffPdf(
   data: SignOffPackData,
   signatures?: SignOffSignatures
-): string {
+): Promise<string> {
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();

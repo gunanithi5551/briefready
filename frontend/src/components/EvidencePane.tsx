@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   AlertCircle,
   ChevronDown,
@@ -67,7 +67,115 @@ function hasClientReply(
   );
 }
 
-export function EvidencePane({
+function isSegmentActiveForHighlight(
+  seg: TextSegment,
+  messageNum: 1 | 2,
+  activeHighlight: ActiveHighlight
+): boolean {
+  if (!activeHighlight) return false;
+  const targetMsg = activeHighlight.message ?? 1;
+  if (targetMsg !== messageNum) return false;
+
+  if (activeHighlight.kind === "audit") {
+    return (
+      seg.confirmedAuditIds.includes(activeHighlight.id) ||
+      seg.unclearAuditIds.includes(activeHighlight.id) ||
+      seg.conflictAuditIds.includes(activeHighlight.id)
+    );
+  }
+  if (activeHighlight.kind === "span") {
+    return seg.start < activeHighlight.end && seg.end > activeHighlight.start;
+  }
+  return seg.vagueTerms.some(
+    (v) => v.start === activeHighlight.start && v.end === activeHighlight.end
+  );
+}
+
+interface EvidenceSegmentListProps {
+  segments: TextSegment[];
+  displayedMessageNum: 1 | 2;
+  activeHighlight: ActiveHighlight;
+  firstMatchRef: RefObject<HTMLButtonElement>;
+  onSegmentClick: (seg: TextSegment) => void;
+}
+
+const EvidenceSegmentList = memo(function EvidenceSegmentList({
+  segments,
+  displayedMessageNum,
+  activeHighlight,
+  firstMatchRef,
+  onSegmentClick,
+}: EvidenceSegmentListProps) {
+  let assignedFirstRef = false;
+
+  return (
+    <div className="whitespace-pre-wrap break-words font-sans text-[14.5px] leading-relaxed text-ink">
+      {segments.map((seg) => {
+        const isVague = seg.vagueTerms.length > 0;
+        const isConflict = seg.conflictAuditIds.length > 0;
+        const isConfirmed =
+          seg.confirmedAuditIds.length > 0 ||
+          (seg.resolvedQuestionIds?.length ?? 0) > 0 ||
+          ((seg.diffIds?.length ?? 0) > 0 && !isConflict);
+        const isUnclear = seg.unclearAuditIds.length > 0;
+        const isHighlighted = isVague || isConflict || isConfirmed || isUnclear;
+        const active = isSegmentActiveForHighlight(
+          seg,
+          displayedMessageNum,
+          activeHighlight
+        );
+
+        if (!isHighlighted && !active) {
+          return <span key={seg.key}>{seg.text}</span>;
+        }
+
+        const attachRef = active && !assignedFirstRef;
+        if (attachRef) {
+          assignedFirstRef = true;
+        }
+
+        let colorClasses = "evidence-emerald";
+        if (isConflict) {
+          colorClasses = "evidence-rose";
+        } else if (isVague || (isUnclear && !isConfirmed)) {
+          colorClasses = "evidence-amber";
+        }
+
+        const pulseClass = active
+          ? isConflict
+            ? "highlight-pulse-amber ring-2 ring-[var(--rose-line)]"
+            : isVague || (!isConfirmed && isUnclear)
+            ? "highlight-pulse-amber ring-2 ring-[var(--amber-line)]"
+            : "highlight-pulse-emerald ring-2 ring-[var(--emerald-line)]"
+          : "";
+
+        const tooltipText =
+          seg.vagueTerms[0]?.why_risky ??
+          (isConflict
+            ? "Conflicting requirement — click to inspect"
+            : isConfirmed
+            ? "Verified verbatim requirement — click to inspect"
+            : "Unclear requirement — click to inspect");
+
+        return (
+          <button
+            key={seg.key}
+            ref={attachRef ? firstMatchRef : undefined}
+            type="button"
+            title={tooltipText}
+            onClick={() => onSegmentClick(seg)}
+            data-evidence-active={active ? "true" : "false"}
+            className={`inline appearance-none rounded-sm px-1 py-0 text-left align-baseline font-inherit leading-inherit [box-decoration-break:clone] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt ${colorClasses} ${pulseClass}`}
+          >
+            {seg.text}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
+export const EvidencePane = memo(function EvidencePane({
   rawInput,
   onRawInputChange,
   analysis,
@@ -120,28 +228,6 @@ export function EvidencePane({
     );
   }, [replyAnalysis]);
 
-  const isSegmentActive = (seg: TextSegment, messageNum: 1 | 2): boolean => {
-    if (!activeHighlight) return false;
-    const targetMsg = activeHighlight.message ?? 1;
-    if (targetMsg !== messageNum) return false;
-
-    if (activeHighlight.kind === "audit") {
-      return (
-        seg.confirmedAuditIds.includes(activeHighlight.id) ||
-        seg.unclearAuditIds.includes(activeHighlight.id) ||
-        seg.conflictAuditIds.includes(activeHighlight.id)
-      );
-    }
-    if (activeHighlight.kind === "span") {
-      return (
-        seg.start < activeHighlight.end && seg.end > activeHighlight.start
-      );
-    }
-    return seg.vagueTerms.some(
-      (v) => v.start === activeHighlight.start && v.end === activeHighlight.end
-    );
-  };
-
   useEffect(() => {
     if (!activeHighlight || !showEvidenceView) return;
     const node = firstMatchRef.current;
@@ -188,7 +274,7 @@ export function EvidencePane({
     }
   };
 
-  const handleSegmentClick = (seg: TextSegment) => {
+  const handleSegmentClick = useCallback((seg: TextSegment) => {
     if (seg.vagueTerms.length > 0) {
       const firstVague: VagueTerm = seg.vagueTerms[0];
       setInspectedHint(
@@ -210,9 +296,7 @@ export function EvidencePane({
       }
       onSelectAuditFromText(targetAuditId);
     }
-  };
-
-  let assignedFirstRef = false;
+  }, [analysis?.audit_items, onSelectAuditFromText]);
   const activeSegments = activeMessage === 2 && replyAnalysis ? replySegments : segments;
   const displayedMessageNum: 1 | 2 =
     activeMessage === 2 && replyAnalysis ? 2 : 1;
@@ -555,66 +639,13 @@ export function EvidencePane({
             ref={scrollContainerRef}
             className="pane-scroll flex-1 overflow-y-auto bg-surface px-4 py-4 lg:max-h-[calc(100dvh-230px)]"
           >
-            <div className="whitespace-pre-wrap break-words font-sans text-[14.5px] leading-relaxed text-ink">
-              {activeSegments.map((seg) => {
-                const isVague = seg.vagueTerms.length > 0;
-                const isConflict = seg.conflictAuditIds.length > 0;
-                const isConfirmed =
-                  seg.confirmedAuditIds.length > 0 ||
-                  (seg.resolvedQuestionIds?.length ?? 0) > 0 ||
-                  ((seg.diffIds?.length ?? 0) > 0 && !isConflict);
-                const isUnclear = seg.unclearAuditIds.length > 0;
-                const isHighlighted =
-                  isVague || isConflict || isConfirmed || isUnclear;
-                const active = isSegmentActive(seg, displayedMessageNum);
-
-                if (!isHighlighted && !active) {
-                  return <span key={seg.key}>{seg.text}</span>;
-                }
-
-                const attachRef = active && !assignedFirstRef;
-                if (attachRef) {
-                  assignedFirstRef = true;
-                }
-
-                let colorClasses = "evidence-emerald";
-                if (isConflict) {
-                  colorClasses = "evidence-rose";
-                } else if (isVague || (isUnclear && !isConfirmed)) {
-                  colorClasses = "evidence-amber";
-                }
-
-                const pulseClass = active
-                  ? isConflict
-                    ? "highlight-pulse-amber ring-2 ring-[var(--rose-line)]"
-                    : isVague || (!isConfirmed && isUnclear)
-                    ? "highlight-pulse-amber ring-2 ring-[var(--amber-line)]"
-                    : "highlight-pulse-emerald ring-2 ring-[var(--emerald-line)]"
-                  : "";
-
-                const tooltipText =
-                  seg.vagueTerms[0]?.why_risky ??
-                  (isConflict
-                    ? "Conflicting requirement — click to inspect"
-                    : isConfirmed
-                    ? "Verified verbatim requirement — click to inspect"
-                    : "Unclear requirement — click to inspect");
-
-                return (
-                  <button
-                    key={seg.key}
-                    ref={attachRef ? firstMatchRef : undefined}
-                    type="button"
-                    title={tooltipText}
-                    onClick={() => handleSegmentClick(seg)}
-                    data-evidence-active={active ? "true" : "false"}
-                    className={`inline appearance-none rounded-sm px-1 py-0 text-left align-baseline font-inherit leading-inherit [box-decoration-break:clone] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt ${colorClasses} ${pulseClass}`}
-                  >
-                    {seg.text}
-                  </button>
-                );
-              })}
-            </div>
+            <EvidenceSegmentList
+              segments={activeSegments}
+              displayedMessageNum={displayedMessageNum}
+              activeHighlight={activeHighlight}
+              firstMatchRef={firstMatchRef}
+              onSegmentClick={handleSegmentClick}
+            />
           </div>
 
           {inspectedHint && (
@@ -671,4 +702,4 @@ export function EvidencePane({
       )}
     </section>
   );
-}
+});

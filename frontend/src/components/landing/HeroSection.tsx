@@ -1,3 +1,4 @@
+import { preloadWorkspace } from "../../utils/preload";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -198,6 +199,8 @@ export function HeroSection({
               <button
                 type="button"
                 onClick={onExploreDemo}
+            onMouseEnter={preloadWorkspace}
+            onFocus={preloadWorkspace}
                 className="inline-flex items-center gap-2 rounded-xl bg-cobalt px-5 py-2.5 text-sm font-semibold text-cobalt-fg shadow-sm transition-colors hover:bg-cobalt-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
               >
                 <span>Explore Demo</span>
@@ -207,6 +210,8 @@ export function HeroSection({
               <button
                 type="button"
                 onClick={onOpenWorkspace}
+            onMouseEnter={preloadWorkspace}
+            onFocus={preloadWorkspace}
                 className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-line-strong hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt"
               >
                 <span>Open Workspace</span>
